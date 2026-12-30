@@ -104,4 +104,6 @@ Sizes are in meters: x points to the front of the car, y to its left and z up. T
 2. Run `npm run check`. If you changed more than facts, run `npm test` too.
 3. Open a pull request. Say what you changed and give the source of every new figure.
 
+GitHub then runs the same checks on it. If this is your first change here, they start once we approve them.
+
 We publish your change under the same [MIT license](LICENSE) as the rest of the project.
