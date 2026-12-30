@@ -6,6 +6,7 @@ html {
   --mute: #f3d0cb;
   --accent: #ffc3b5;
   --line: #ffffff33;
+  --edge: #ffffff80; /* what shows where a field or slider is: 3 to 1 or more against its surroundings */
   --soft: #ffffff17;
   --veil: #4b0e17e6;
   scroll-behavior: smooth;
@@ -27,6 +28,7 @@ html[data-p='white'] {
   --mute: #43464b;
   --accent: #8f1020;
   --line: #0000002e;
+  --edge: #00000080;
   --soft: #0000000f;
   --veil: #d9d9d5e6;
 }
@@ -53,6 +55,7 @@ html[data-p='black'] {
   --mute: #313336;
   --accent: #7a0b18;
   --line: #00000038;
+  --edge: #00000080;
   --soft: #00000012;
   --veil: #b7b5b0e6;
 }
@@ -90,7 +93,7 @@ html[data-p='black'] body {
 h1,
 h2,
 h3 {
-  font-family: 'Tenor Sans', Optima, Candara, sans-serif;
+  font-family: 'Tenor Sans', 'Hanken Grotesk', Optima, Candara, sans-serif; /* Tenor Sans has no peso sign */
   font-weight: 400;
   text-wrap: balance;
   margin: 0 0 14px;
@@ -191,10 +194,13 @@ header {
 .scroll > * {
   flex: none;
 }
+/* the last items fade out where the menu goes on */
 nav {
   display: flex;
   gap: 4px;
-  margin-left: auto;
+  margin: 0 -36px 0 auto;
+  padding-right: 36px;
+  mask-image: linear-gradient(270deg, transparent, #000 36px);
 }
 nav a {
   padding: 12px 10px;
@@ -271,6 +277,7 @@ canvas.pick {
 }
 button.tag {
   pointer-events: auto;
+  min-width: 32px;
   min-height: 32px;
   border: 0;
 }
@@ -440,7 +447,7 @@ legend b {
   font-weight: 600;
 }
 .seg input:focus-visible + span,
-.paints input:focus-visible + span {
+.paints label:has(:focus-visible) {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
@@ -453,6 +460,7 @@ legend b {
   position: relative;
   width: 44px;
   height: 44px;
+  border-radius: 50%;
 }
 .paints span {
   position: absolute;
@@ -474,6 +482,7 @@ legend b {
 .price output {
   font:
     400 clamp(34px, 3.7vw, 48px)/1.1 'Tenor Sans',
+    'Hanken Grotesk',
     Optima,
     Candara,
     sans-serif;
@@ -525,12 +534,12 @@ input[type='range'] {
 input[type='range']::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 3px;
-  background: var(--line);
+  background: var(--edge);
 }
 input[type='range']::-moz-range-track {
   height: 6px;
   border-radius: 3px;
-  background: var(--line);
+  background: var(--edge);
 }
 input[type='range']::-webkit-slider-thumb {
   appearance: none;
@@ -573,6 +582,7 @@ input[type='range']::-moz-range-thumb {
 .read {
   margin: 12px 0;
   min-height: 74px;
+  scroll-margin-bottom: 16px;
 }
 .read b {
   font:
@@ -697,7 +707,7 @@ input[type='search'] {
   width: 100%;
   min-height: 44px;
   font-size: 16px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 12px;
   background: var(--soft);
   padding: 8px 12px;
@@ -797,13 +807,29 @@ option {
   font-size: 14px;
   color: var(--mute);
 }
-.note {
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--soft);
-  font-size: 15px;
-  margin: 10px 0;
+.urgent {
+  font-weight: 600;
+}
+.urgent.u3,
+.urgent.u4 {
+  font-size: 20px;
+  font-weight: 700;
+}
+/* small screens: numbers on the car, and the same numbers in the list of the open card */
+.nr {
+  display: none;
+}
+.nums .nr {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 14px;
+  font-weight: 600;
 }
 .links {
   display: flex;
@@ -882,6 +908,9 @@ footer p {
     z-index: 4;
     background: radial-gradient(70% 60% at 50% 62%, var(--glow), transparent 75%), var(--bg);
     transition: background-color 0.5s;
+  }
+  #load {
+    left: 50%;
   }
   .flow {
     margin: 0;
@@ -1009,13 +1038,10 @@ footer p {
   .brand {
     display: none;
   }
-  /* the last items fade out where the menu goes on */
   nav {
     margin: 0;
     width: 100%;
     gap: 0;
-    padding-right: 40px;
-    mask-image: linear-gradient(270deg, transparent, #000 40px);
   }
   nav a {
     padding: 12px 8px;
@@ -1136,15 +1162,6 @@ footer p {
 }
 .lampRow p {
   margin: 0;
-}
-.note.u3 {
-  background: var(--ink);
-  color: var(--bg);
-  font-weight: 600;
-}
-.note.u2,
-.note.u4 {
-  font-weight: 600;
 }
 .sus {
   list-style: none;

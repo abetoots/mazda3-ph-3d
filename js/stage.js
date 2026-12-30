@@ -512,6 +512,8 @@ export function setFree(f) {
   Object.assign(free, f);
   invalidate();
 }
+// little room beside or above the text, as on a phone: part names would cover the car
+export const small = () => (stageEl.clientWidth - free.l - free.r) * (stageEl.clientHeight - free.t - free.b) < 200000;
 export function view(v, snap) {
   cam.goal = { az: v.az, el: v.el, t: P(...v.t), w: v.w, h: v.h, fov: v.fov || 24, eye: v.eye ? P(...v.eye) : null };
   cam.lim = v.lim || [-4, 88];
@@ -591,6 +593,7 @@ export function label(list) {
     const e = document.createElement(q.go ? 'button' : 'span');
     e.className = 'tag' + (q.cls ? ' ' + q.cls : '');
     e.textContent = q.text;
+    if (q.name) e.setAttribute('aria-label', q.name);
     if (q.go) {
       e.type = 'button';
       e.onclick = q.go;

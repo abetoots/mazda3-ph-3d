@@ -69,7 +69,7 @@ for (const [box, part, list] of rows(FUSES, 3)) {
 for (const [title, , , list] of rows(KNOWN, 4)) parts(title, list);
 rows(SOURCES, 2);
 
-const listed = new Set();
+const groupOf = {};
 for (const group of CODES) {
   const first = Object.keys(group.c)[0];
   urgency(first, group.u);
@@ -77,12 +77,29 @@ for (const group of CODES) {
   parts(first, group.p);
   for (const code in group.c) {
     need(/^[PCBU][0-9A-F]{4}$/.test(code), `"${code}" is not a fault code`);
-    need(!listed.has(code), `${code} is listed twice`);
-    listed.add(code);
+    need(!groupOf[code], `${code} is in two groups`);
+    groupOf[code] = group;
   }
 }
 
 for (const code of COMMON) need(codes.has(code), `COMMON offers ${code}, which is not in the list`);
+for (const [id, p] of Object.entries(PARTS))
+  for (const [code] of p.join(' ').matchAll(/\b[PCBU][0-9A-F]{4}\b/g))
+    need(
+      groupOf[code]?.p.includes(id),
+      `${id}: the text names ${code}, but the card of that code does not name this part`,
+    );
+
+// of two entries with one name JavaScript keeps the last and says nothing, so this reads the files as text
+for (const [file, entry] of [
+  ['codes.js', /\b([PCBU][0-9A-F]{4})['"]?:\s*['"`]/g],
+  ['data.js', /^  ['"]?(\w+)['"]?: \[/gm],
+]) {
+  const names = [...fs.readFileSync(new URL('../js/' + file, import.meta.url), 'utf8').matchAll(entry)].map(
+    (m) => m[1],
+  );
+  names.forEach((name, i) => need(names.indexOf(name) === i, `${name} stands in js/${file} twice`));
+}
 
 if (problems.length) {
   console.error(problems.join('\n'));

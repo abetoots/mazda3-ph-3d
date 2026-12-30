@@ -1,7 +1,25 @@
 // Fault codes the North American workshop manual lists for this generation, in our own words.
 // Philippine cars are Euro 4 and may not use every code.
 // Each group: p parts to light up, u urgency (see data.js), a what to check first, c codes.
-// A text that says "cylinder 2" or "coil 2" lights up that cylinder's parts only.
+// A text with one of these words lights up one of several like parts: the one whose name in the model ends like this.
+export const PIECE = {
+  'cylinder 1': '_1',
+  'cylinder 2': '_2',
+  'cylinder 3': '_3',
+  'cylinder 4': '_4',
+  'coil 1': '_1',
+  'coil 2': '_2',
+  'coil 3': '_3',
+  'coil 4': '_4',
+  'left front': '_fl',
+  'right front': '_fr',
+  'left rear': '_rl',
+  'right rear': '_rr',
+  'intake cam': '_in',
+  'exhaust cam': '_ex',
+  'input speed': '_input',
+  'output speed': '_output',
+};
 const cyl = (a, f) => Object.fromEntries(a.map((c, i) => [c, f(i + 1)]));
 // offered on the Fault codes tab before anyone searches
 export const COMMON =
@@ -200,7 +218,7 @@ export const CODES = [
     },
   },
   {
-    p: ['air_cleaner', 'air_hose', 'sens_maf', 'sens_af', 'injectors'],
+    p: ['air_cleaner', 'air_hose', 'intake_manifold', 'sens_maf', 'sens_af', 'injectors'],
     u: 2,
     a: 'Start with leaks: air box clips, hose, manifold. Then the airflow and air-fuel sensors. Injectors come last.',
     c: {
@@ -448,8 +466,8 @@ export const CODES = [
   },
   {
     p: ['alternator', 'belt', 'battery_12v'],
-    u: 2,
-    a: 'Measure at the battery with the engine idling: 13 to 15 V. Check the belt before replacing the alternator.',
+    u: 3,
+    a: 'Stop in a safe place: without charging, the car runs only until the 12-volt battery is flat. Measure at the battery with the engine idling: 13 to 15 V. Check the belt before replacing the alternator.',
     c: {
       P2502: 'Charging voltage does not follow the target',
       P2503: 'Charging voltage too low',
@@ -459,7 +477,7 @@ export const CODES = [
   {
     p: ['belt', 'belt_isg'],
     u: 2,
-    a: 'Look for a slipping, wet or worn belt and check the tensioner mark.',
+    a: 'If the red battery light is on too, stop in a safe place. Look for a slipping, wet or worn belt and check the tensioner mark.',
     c: { P2BA3: 'Drive belt slips or is missing' },
   },
   {
@@ -581,7 +599,7 @@ export const CODES = [
   {
     p: ['dcdc', 'battery_12v', 'fusebox_engine'],
     u: 2,
-    a: 'Check the converter’s connector and its 200 A fuse. Then measure the 12-volt battery with the engine running.',
+    a: 'If the red battery light is on too, stop in a safe place. Check the converter’s connector and its 200 A fuse. Then measure the 12-volt battery with the engine running.',
     c: {
       P1628: '24 to 12 volt converter: ignition signal does not match',
       U3000: 'Control unit reports an inner fault (24 to 12 volt converter: output too high)',
@@ -775,8 +793,8 @@ export const CODES = [
   },
   {
     p: ['eps', 'battery_12v', 'fusebox_engine'],
-    u: 2,
-    a: 'Charge the battery, check fuse F19 (60 A), clear and test again. If it returns, the column unit is replaced.',
+    u: 3,
+    a: 'Stop in a safe place: the steering can turn heavy. Charge the battery, check fuse F19 (60 A), clear and test again. If it returns, the column unit is replaced.',
     c: {
       C200B: 'Steering force sensor',
       C200C: 'Steering force sensor',

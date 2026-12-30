@@ -191,6 +191,9 @@ S.look.onExt = (seam) =>
       S.look.scan > 0.9 && (!b || (seam == null ? b === S.look.body : b === 'fb' ? seam > -2.17 : seam < -2.37));
   });
 
+// some of these are read out by screen readers on every write, so an unchanged text is left alone
+const say = (id, text) => $(id).textContent === text || ($(id).textContent = text);
+
 // ---------- configurator ----------
 const quick = document.querySelectorAll('[data-paint]'); // the two paints offered next to the lamp
 quick.forEach((b) => (b.onclick = () => $('p-' + b.dataset.paint).click()));
@@ -201,9 +204,9 @@ function config() {
   root.dataset.p = p.id;
   quick.forEach((b) => b.setAttribute('aria-pressed', b.dataset.paint === p.id));
   $('paintName').textContent = p.name;
-  $('price').textContent = peso(t.price + p.add);
+  say('price', peso(t.price + p.add));
   $('priceNote').textContent =
-    `${t.name} ${c.name.toLowerCase()} ${peso(t.price)}${p.add ? ` plus ${peso(p.add)} for this paint` : ', no extra charge for this paint'}. Suggested retail price, December 2026. Listings show Visayas and Mindanao units at ₱50,000 more.`;
+    `${t.name} ${c.name.toLowerCase()} ${peso(t.price)}${p.add ? ` plus ${peso(p.add)} for this paint` : ', no extra charge for this paint'}. Suggested retail price, December 2026. AutoDeal lists Visayas and Mindanao units at ₱50,000 more.`;
   $('facts').innerHTML = [
     ['Engine', '2.0 L gasoline'],
     ['Output', `${t.ps} PS, ${t.nm} Nm`],
@@ -518,8 +521,8 @@ const chapters = {
             : lat > 0.5
               ? ['Holding the bend', 'Torque comes back and load moves rearward, so the car settles.']
               : ['Driving straight', 'Nothing to correct. The system waits for steering input.'];
-      $('bendT').textContent = a;
-      $('bendD').textContent = b;
+      say('bendT', a);
+      say('bendD', b);
       if (!ready) return;
       road();
       fx.road.children[0].matrix.copy(q.inv);
@@ -556,8 +559,8 @@ const chapters = {
     pick(i) {
       this.i = i;
       const f = ADAS[i];
-      $('adasT').textContent = f.n;
-      $('adasD').textContent = `${f.h ? 'HEV only.' : 'Sport and HEV.'} ${f.d}`;
+      say('adasT', f.n);
+      say('adasD', `${f.on} ${f.d}`);
       [...$('adas').children].forEach((b, j) => b.setAttribute('aria-pressed', j === i));
       if (!ready) return;
       S.flashlight.intensity = f.layers ? 0.9 : 0;
@@ -590,14 +593,15 @@ const chapters = {
     pick(i) {
       this.i = i;
       const c = CAB[i];
-      $('cabT').textContent = c.n;
-      $('cabD').textContent = c.d;
+      say('cabT', c.n);
+      say('cabD', c.d);
       [...$('cab').children].forEach((b, j) => b.setAttribute('aria-pressed', j === i));
       if (!ready) return;
       layers(c.layers);
       for (const n of c.show || []) node[n].visible = true;
       S.view(c.view);
-      S.label(c.labels);
+      // a small screen gets the bare names: "Woofers" instead of "Woofers in the front corners"
+      S.label(S.small() ? c.labels.map((q) => ({ ...q, text: q.text.replace(/(,| in) .*/, '') })) : c.labels);
       $('hint').textContent = c.view.eye ? 'Drag to look around' : HINT;
     },
   },
@@ -657,7 +661,7 @@ const chapters = {
                     'Do not drive in',
                     'From tire depth (26 inches) nothing should drive through. If the car stands in water like this, do not start it. Have it towed.',
                   ];
-      $('floodT').textContent = G[0];
+      say('floodT', G[0]);
       $('floodD').textContent =
         G[1] +
         (st.trim === 'hev' && inch >= 6
@@ -666,9 +670,9 @@ const chapters = {
       const now = GAUGE.findLastIndex((q) => q[0] <= inch);
       if (here)
         S.label(
-          (narrow.matches ? GAUGE.slice(Math.max(0, now), now + 2) : GAUGE).map(([i, n]) => ({
+          (S.small() ? GAUGE.slice(Math.max(0, now), now + 2) : GAUGE).map(([i, n]) => ({
             at: [3.3, 0.2, i * 0.0254],
-            text: `${i} in ${n}`,
+            text: `${i}″ ${n}`,
             dy: 0,
             dx: 66,
             cls: inch >= i ? '' : 'soft',
@@ -986,7 +990,8 @@ const back = { az: 205, el: 30, t: [-2.2, -0.2, 0.3], w: 9.4, h: 7.4, fov: 28 },
 const ADAS = [
   {
     n: 'Smart Brake Support',
-    d: 'Warns, then brakes if you are about to hit what is ahead. On the HEV it also reads motorcycles, oncoming cars and traffic crossing your turn. Reports differ on whether the 2027 Sport does too.',
+    on: 'HEV, perhaps the Sport.', // the note below the text says why
+    d: 'Warns, then brakes if you are about to hit what is ahead. On the HEV it also reads motorcycles, oncoming cars and traffic crossing your turn.',
     cones: [
       [2.24, 0, 0.55, 0, 9, 11, 0.2],
       [0.42, 0, 1.24, 0, 24, 10, 0.9],
@@ -1000,6 +1005,7 @@ const ADAS = [
   },
   {
     n: 'Radar Cruise Control',
+    on: 'HEV, perhaps the Sport.',
     d: 'Holds your set speed and the gap to the vehicle ahead.',
     cones: [[2.24, 0, 0.55, 0, 8, 15, 0.1]],
     actors: [['jeepney', 13.5, 0, 0]],
@@ -1009,6 +1015,7 @@ const ADAS = [
   },
   {
     n: 'Lane Departure Warning and Lane Keep Assist',
+    on: 'HEV, perhaps the Sport.',
     d: 'Reads the painted lines and nudges the steering if you drift out without signaling. No paint, no help.',
     cones: [[0.42, 0, 1.24, 0, 26, 12, 1.2]],
     lane: 1,
@@ -1017,6 +1024,7 @@ const ADAS = [
   },
   {
     n: 'Blind Spot Monitoring',
+    on: 'Sport and HEV.',
     d: 'Lights a warning in the door mirror when something sits beside or behind you, such as a rider filtering past.',
     cones: [
       [-2.05, 0.68, 0.6, 152, 34, 6, 0.2],
@@ -1031,6 +1039,7 @@ const ADAS = [
   },
   {
     n: 'Rear Cross Traffic',
+    on: 'Sport and HEV.',
     d: 'Backing out of a parking slot, it warns about vehicles coming from the side. The HEV can also brake for you.',
     cones: [
       [-2.05, 0.68, 0.6, 112, 40, 8, 0.2],
@@ -1042,7 +1051,7 @@ const ADAS = [
   },
   {
     n: 'Front Cross Traffic',
-    h: 1,
+    on: 'HEV only.',
     d: 'Two extra radars behind the front corners watch crossing traffic at blind intersections.',
     cones: [
       [2.05, 0.68, 0.55, 48, 40, 7.5, 0.1],
@@ -1057,7 +1066,7 @@ const ADAS = [
   },
   {
     n: '360° View and front sensors',
-    h: 1,
+    on: 'HEV only.',
     d: 'Four cameras build a top view for tight parking, with front sensors added. The Sport has the rear camera and rear sensors.',
     cones: [
       [2.25, 0, 0.52, 0, 80, 1.9, 0.5],
@@ -1071,8 +1080,8 @@ const ADAS = [
   },
   {
     n: 'Driver Monitoring',
-    h: 1,
-    d: 'A small camera by the center screen checks that your eyes are open and on the road. Both versions also have Driver Attention Alert, which suggests a break from how you steer.',
+    on: 'HEV only.',
+    d: 'A small camera by the center screen checks that your eyes are open and on the road. The HEV also has Driver Attention Alert, which suggests a break from how you steer.',
     cones: [[0.78, 0.06, 1.02, 157, 13, 1.15, -0.02]],
     layers: { ext: 0, top: false },
     view: { az: 28, el: 26, t: [0.1, 0.1, 0.8], w: 1.9, h: 1.2, fov: 26 },
@@ -1082,9 +1091,15 @@ $('adas').innerHTML = ADAS.map(
   (f, i) =>
     `<button type="button" id="a-${i}" aria-pressed="${!i}">${f.n.replace('Lane Departure Warning and ', '')}</button>`,
 ).join('');
+// On a phone the buttons fill the space below the car, so the text about the tapped one starts out of sight. Not for a
+// key press: the button that has the focus could scroll away.
+const reveal = (e, id) =>
+  e.detail && $(id).parentNode.scrollIntoView({ block: 'nearest', behavior: S.calm ? 'auto' : 'smooth' });
 $('adas').onclick = (e) => {
   const i = [...$('adas').children].indexOf(e.target.closest('button'));
-  if (i >= 0) chapters.safety.pick(i);
+  if (i < 0) return;
+  chapters.safety.pick(i);
+  reveal(e, 'adasT');
 };
 
 // ---------- cabin ----------
@@ -1151,7 +1166,9 @@ $('cab').innerHTML = CAB.map((f, i) => `<button type="button" id="c-${i}" aria-p
 );
 $('cab').onclick = (e) => {
   const i = [...$('cab').children].indexOf(e.target.closest('button'));
-  if (i >= 0) chapters.cabin.pick(i);
+  if (i < 0) return;
+  chapters.cabin.pick(i);
+  reveal(e, 'cabT');
 };
 function screens() {
   // simple gauge and map-free display faces, drawn here so they stay sharp
@@ -1318,11 +1335,14 @@ function coding() {
       'Thursday',
       'Friday',
     ][+d];
-  $('coding').textContent = !d
-    ? 'Pick the last digit to see the Metro Manila coding day. The plate on the car follows.'
-    : st.trim === 'hev'
-      ? `A plate ending in ${d} would be coded on ${day}, but hybrids are exempt, so the HEV can go out.`
-      : `Ends in ${d}: the Sport is coded on ${day}, 7 to 10 AM and 5 to 8 PM, except holidays. The HEV is exempt.`;
+  say(
+    'coding',
+    !d
+      ? 'Pick the last digit to see the Metro Manila coding day. The plate on the car follows.'
+      : st.trim === 'hev'
+        ? `A plate ending in ${d} would be coded on ${day}, but hybrids are exempt, so the HEV can go out.`
+        : `Ends in ${d}: the Sport is coded on ${day}, 7 to 10 AM and 5 to 8 PM, except holidays. The HEV is exempt.`,
+  );
 }
 $('digit').onchange = () => {
   coding();
@@ -1497,6 +1517,9 @@ export { chapters, config, go, screens };
 config();
 chapters.safety.pick(0);
 chapters.cabin.pick(0);
+// screen readers read out what the controls change; set after the first fill, which would be read out too
+for (const id of ['coding', 'floodT', 'bendT']) $(id).setAttribute('role', 'status');
+for (const id of ['adasT', 'cabT']) $(id).parentNode.setAttribute('role', 'status');
 frameArea();
 const MB = 1048576,
   total = 3.13; // shortcut: rough size for the bar, the server sends no length; update when the model grows a lot
@@ -1509,9 +1532,7 @@ S.load((n) => {
       await Promise.race([document.fonts.load('700 20px "Hanken Grotesk"'), new Promise((r) => setTimeout(r, 1500))]);
     } catch {}
     ready = 1;
-    $('load').remove();
     shop.link();
-    skips();
     addPlates();
     plate();
     screens();
@@ -1522,10 +1543,14 @@ S.load((n) => {
     go(at());
     frameArea();
     S.start();
+    S.canvas.addEventListener('webglcontextrestored', () => S.setPaint(PAINTS[st.paint])); // draws the studio light anew
+    skips();
+    $('load').remove();
     window.ready = 1;
   })
   .catch((e) => {
     console.error(e);
+    ready = false;
     $('loadText').textContent = 'The 3D car could not load here. The text, prices and workshop lists still work.';
     for (const e of [$('loadBar').parentNode, $('hint').parentNode, S.canvas]) e.remove(); // nothing to wait for or turn
   });

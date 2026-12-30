@@ -18,7 +18,9 @@
     <noscript>
       <style>
         #loadText,
-        #load b {
+        #load b,
+        #tools,
+        #gl {
           display: none;
         }
       </style>
@@ -138,9 +140,10 @@
             <h2>It squeezes harder than most gasoline engines</h2>
             <p>
               Each cylinder holds 541 cc with the piston down. With the piston up, that is packed into 41.6 cc: a ratio
-              of 13 to 1. On paper that lifts the ceiling on efficiency from 60% at 10 to 1 up to 64%. Fuel sprayed
-              straight into the cylinder cools the charge, and the hollow in each piston gives the flame room to grow,
-              so it runs on 91 to 95 RON.
+              of 13 to 1. On paper that lifts the ceiling on efficiency from 60% at 10 to 1 up to 64%. Squeezed this
+              hard, gasoline can go off too early. So fuel sprayed straight into the cylinder cools the air in there,
+              and the hollow in each piston gives the flame room to grow. That way ordinary gasoline of 91 to 95 octane
+              (RON) is enough.
             </p>
             <div class="row">
               <button type="button" id="engPlay">Pause engine</button
@@ -172,7 +175,8 @@
             <h2>The HEV helps the engine. It does not replace it</h2>
             <p>
               A small belt motor works as starter, generator and helper. Slow down and it turns the car’s motion into
-              electricity for a 24-volt battery under the front passenger’s floor. Pull away and it gives some back.
+              electricity for a 24-volt battery under the front passenger’s floor. Pull away and it gives some back. A
+              converter turns part of it into 12 volts for the lights, the audio and the computers.
             </p>
             <div class="row">
               <button type="button" id="hold" class="big">Hold to accelerate</button>
@@ -195,8 +199,8 @@
                 <dd>0.216 kWh</dd>
               </div>
               <div>
-                <dt>Full stops it can hold</dt>
-                <dd>about 4 from 60 km/h</dd>
+                <dt>Stores the energy of</dt>
+                <dd>about 4 stops from 60 km/h</dd>
               </div>
             </dl>
             <p class="small">
@@ -223,7 +227,8 @@
               ><span id="bendD">Torque eases off for a moment and load moves to the front tires.</span>
             </p>
             <p class="small">
-              Lean and dive are exaggerated about ten times. In the real car you only feel it as fewer small steering
+              The pale discs under the tires show the load: the bigger the disc, the more weight on that tire. Lean and
+              dive are exaggerated about ten times. In the real car you only feel it as fewer small steering
               corrections. Standard on both versions.
             </p>
           </div>
@@ -321,7 +326,10 @@
         <section id="workshop">
           <div class="panel wide">
             <h2>Workshop</h2>
-            <p>Tap any part on the car, or start from what you see, hear or scan.</p>
+            <p>
+              Tap any part on the car, or start from what you see, what you hear or the code that a fault-code scanner
+              shows.
+            </p>
             <div class="tabs scroll" role="tablist" aria-label="Workshop tools" id="tabs"></div>
             <div id="shop"></div>
           </div>
@@ -351,8 +359,8 @@
     <script>
       document.getElementById('app').addEventListener('error', () => {
         document.getElementById('loadText').textContent =
-          'The 3D library could not load. Check your connection, then reload the page.';
-        document.getElementById('loadBar').parentNode.remove();
+          'The 3D library could not load, so the car, the prices and the workshop are missing. Check your connection, then reload the page.';
+        document.querySelectorAll('#load b, #tools, #gl').forEach((e) => e.remove());
       });
     </script>
     <!-- for the claude.ai copy only: keeps what a visitor typed or picked when a new version loads -->

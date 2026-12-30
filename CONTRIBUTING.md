@@ -46,7 +46,7 @@ Before you send a change, install the test tools once:
 npm install && npx playwright install chromium
 ```
 
-Then run all checks. They use the page in a hidden browser, like a visitor with a phone and one with a computer, and take about three minutes:
+Then run all checks. They use the page in a hidden browser, like a visitor with a phone and one with a computer, and take about four minutes:
 
 ```bash
 npm test

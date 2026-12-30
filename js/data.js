@@ -366,7 +366,7 @@ export const PARTS = {
     'Fuel smell, damp patch under the rear seat area.',
     'With a fuel smell, do not drive and keep flames away. Have the car towed.',
     'd',
-    '51 L. 91 to 95 RON gasoline. The low fuel light comes on with about 9 L left.',
+    '51 L. Gasoline of 91 to 95 octane (RON). The low fuel light comes on with about 9 L left.',
   ],
   fuel_pump: [
     'Fuel pump and level sender',
@@ -432,7 +432,7 @@ export const PARTS = {
   fuel_cap: [
     'Fuel cap and filler',
     'fuel',
-    'fuel_filler fuel_cap',
+    'fuel_cap fuel_filler',
     'Left rear of the car.',
     'Seals the tank.',
     'Check-engine light after refueling, P0457.',
@@ -485,7 +485,7 @@ export const PARTS = {
   fan: [
     'Cooling fan',
     'cool',
-    'fan_shroud fan fan_motor',
+    'fan fan_shroud fan_motor',
     'Behind the radiator. One electric fan does it all.',
     'Pulls air through when the car is slow, and helps the air-con.',
     'Hot engine or warm air-con in traffic, fine on the move, P0480, P0481.',
@@ -658,7 +658,7 @@ export const PARTS = {
   ],
 
   isg: [
-    'Starter-generator (ISG)',
+    'ISG starter-generator (HEV)',
     'hev',
     'isg',
     'Front of the engine, belt end, where the Sport has its alternator.',
@@ -669,7 +669,7 @@ export const PARTS = {
     '24 V, 5.1 kW, 49 Nm.',
   ],
   belt_isg: [
-    'ISG belt and ring tensioner',
+    'ISG belt and ring tensioner (HEV)',
     'hev',
     'belt_isg ring_tensioner',
     'Belt end of the engine.',
@@ -679,7 +679,7 @@ export const PARTS = {
     'd',
   ],
   battery_24v: [
-    '24-volt lithium battery',
+    '24-volt lithium battery (HEV)',
     'hev',
     'battery_24v cable_24v',
     'Under the floor, below the front passenger seat.',
@@ -690,7 +690,7 @@ export const PARTS = {
     '0.216 kWh. Mazda Philippines covers it for 5 years. Drive about 30 minutes every few months if the car is parked long.',
   ],
   dcdc: [
-    '24 to 12 volt converter',
+    '24 to 12 volt converter (HEV)',
     'hev',
     'dcdc',
     'Low behind the left end of the front bumper.',
@@ -861,7 +861,7 @@ export const PARTS = {
     'brake',
     'epb_*',
     'On the rear calipers.',
-    'Clamp the rear pads.',
+    'Clamp the rear pads, in place of a hand brake lever.',
     'Flashing parking brake light, C2005, C2006, grinding when released.',
     'Rear pads need the service mode. Forcing the piston back breaks the motor.',
     'g',
@@ -1158,7 +1158,7 @@ export const PARTS = {
     'Parking cameras',
     'adas',
     'camera_360 camera_rear',
-    'Rear on both versions. The HEV adds front and mirror cameras.',
+    'Rear (reverse) camera on both versions. The HEV adds front and mirror cameras.',
     'Show what you cannot see.',
     'Foggy, blue or missing picture.',
     'Wipe the lens. A US campaign covered rear and 360° cameras on some 2024 cars (6223J).',
@@ -1266,7 +1266,7 @@ export const SYMPTOMS = [
   ],
   [
     'Temperature climbs',
-    'overheat hot steam coolant',
+    'overheat hot steam coolant leak loses',
     3,
     'Pull over, switch off the air-con and follow the overheating steps.',
     [
@@ -1306,7 +1306,7 @@ export const SYMPTOMS = [
     ],
   ],
   [
-    'Oil spots or burning smell',
+    'Oil leak or burning smell',
     'leak drip oil',
     2,
     'Check the dipstick now. Then clean the area and look again after a short drive.',
@@ -1371,7 +1371,7 @@ export const SYMPTOMS = [
   ],
   [
     'Shakes when braking',
-    'judder warped rotor pulsation',
+    'judder warped rotor pulsation vibration wobble',
     2,
     'Note whether you feel it in the wheel (front) or the seat (rear).',
     [
@@ -1428,7 +1428,7 @@ export const SYMPTOMS = [
   ],
   [
     'Clicking in tight turns',
-    'cv joint',
+    'cv joint noise',
     1,
     'Turn slowly in an empty parking lot with the window down.',
     [
@@ -1560,7 +1560,7 @@ export const LIGHTS = [
   [
     'Engine too hot',
     'red',
-    'temp',
+    'temperature',
     3,
     'Coolant is too hot. A flashing light is the early stage.',
     '“Stop”: pull over at once and follow the overheating steps. “Drive slowly”: go gently to the next safe place and stop there to let it cool.',
@@ -1569,7 +1569,7 @@ export const LIGHTS = [
   [
     'Engine cold',
     'blue',
-    'temp',
+    'temperature',
     0,
     'The engine is still warming up.',
     'Drive gently until it goes out. If it takes very long every day, look at the coolant control valve.',
@@ -1612,7 +1612,7 @@ export const LIGHTS = [
     ['wss', 'dsc_unit', 'battery_12v'],
   ],
   [
-    'Stability control (TCS/DSC)',
+    'Traction and stability control (TCS/DSC)',
     'amber',
     'skid',
     2,
@@ -1708,7 +1708,7 @@ export const LIGHTS = [
     'lamp',
     1,
     'A lamp has failed.',
-    'All lamps are LED units, so there is no bulb to change. Check the fuse, then see a dealer. Do not drive at night with a dead headlight or tail light.',
+    'All lamps are LED units, so there is no bulb to change. Check the fuse, then see a dealer. Do not drive at night with a dead headlight (low beam) or tail light.',
     ['fusebox_engine', 'fusebox_cabin'],
   ],
   [
@@ -1766,7 +1766,7 @@ export const HOWTO = [
       ['Seat the O-ring and push the dipstick home.', 'dipstick'],
     ],
     'Too much oil also damages the engine.',
-    ['Oil spots or burning smell', 'Engine oil pressure', 'Engine oil level', 'P0524'],
+    ['Oil leak or burning smell', 'Engine oil pressure', 'Engine oil level', 'P0524'],
   ],
   [
     'Change oil and filter',
@@ -1778,7 +1778,10 @@ export const HOWTO = [
       ['Open the service cover below the engine and drain the oil.', 'drain_plug'],
       ['Remove the filter. Check that its old seal came off too.', 'oil_filter'],
       ['Oil the new seal, fit the filter, then fit the plug with a new gasket.', 'drain_plug'],
-      ['Fill 4.2 liters of the right grade.', 'oil_cap'],
+      [
+        'Fill 4.2 liters of oil: API SL or later, or ILSAC GF-III or later, in the thickness the owner’s manual shows for your climate.',
+        'oil_cap',
+      ],
       ['Run the engine for a minute and look for leaks. Switch off, wait 5 minutes and check the level.', 'dipstick'],
       ['Reset the oil data in the car’s maintenance menu, as Mazda asks for after every change.'],
     ],
@@ -2046,7 +2049,7 @@ export const SPECS = [
       ['Automatic transmission', 'about 7.6 L, ATF-FZ'],
       ['Brake fluid, Sport', 'SAE J1703, DOT 3 or DOT 4'],
       ['Brake fluid, HEV', 'Mazda genuine or equivalent'],
-      ['Fuel tank', '51 L, 91 to 95 RON'],
+      ['Fuel tank', '51 L, gasoline of 91 to 95 octane (RON)'],
     ],
   ],
   [

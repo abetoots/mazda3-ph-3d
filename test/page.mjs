@@ -82,20 +82,27 @@ async function withoutCar(missing) {
   await p.fill('#q', 'P0301');
   await p.click('#shopBody .list button');
   assert.equal(await p.textContent('.card h3'), 'Fault code P0301');
-  await p.fill('#q', 'P0420');
-  assert.equal(await p.textContent('#shopBody .list b'), 'P0421', 'an unknown code shows its closest neighbours');
-  await p.fill('#q', 'cab fan');
-  assert.equal(await p.textContent('#shopBody .list b'), 'Blower fan', 'words are not taken for a code');
+  // what people type, and the entry that has to come first
   for (const [words, title] of Object.entries({
+    'code PO3O1': 'P0301', // the letter O for a zero
+    P0420: 'P0421', // an unknown code: its closest neighbor
+    'cab fan': 'Blower fan', // no code, although every letter could be part of one
     "won't start": 'Will not start: clicks or silence',
+    'the engine light is on': 'Check engine, steady', // words that name no fault do not count
+    'horn not working': 'Horns', // a rare word counts more than a common one
+    lean: 'Misfire or lean codes', // not "clean": words are compared from their start
+    '0301': 'P0301', // unless no word starts that way
+    'battery light': 'Charging system',
     'flat tyres': 'Change a flat tire',
     stalling: 'Engine stops while driving',
-    squeaks: 'Brakes squeal',
+    'brakes squeaking': 'Brakes squeal',
     'handbrake motors': 'Electric parking brake motors',
   })) {
     await p.fill('#q', words);
-    assert((await p.locator('#shopBody .list b').allTextContents()).includes(title), `"${words}" finds "${title}"`);
+    assert.equal(await p.textContent('#shopBody .list b'), title, `the first answer to "${words}"`);
   }
+  await p.fill('#q', 'P9999');
+  assert((await p.textContent('#shopBody')).includes('P9999 is not in the list'));
 
   for (const [chapter, slider] of Object.entries({ bodies: 'seam', engine: 'engDeg', cornering: 'bend' })) {
     await p.click(`nav a[href="#${chapter}"]`);
@@ -167,31 +174,44 @@ const checks = {
     );
     assert.deepEqual(tiny, [], 'text under 13 px');
 
-    await p.tap('nav a[href="#workshop"]');
-    await p.waitForTimeout(1500);
+    // the answer starts below the window, so it has to come up when someone asks for it
+    const inView = (what) =>
+      p.evaluate((what) => {
+        const { top } = document.querySelector(what).getBoundingClientRect();
+        return top >= document.getElementById('stage').getBoundingClientRect().bottom && top < innerHeight - 40;
+      }, what);
+    const go = async (chapter) => {
+      await p.tap(`nav a[href="#${chapter}"]`);
+      await p.waitForTimeout(1500);
+    };
+    await go('safety');
+    await p.tap('#a-0');
+    await p.waitForTimeout(1200);
+    assert(await inView('#adasT'), 'the text about the safety feature is out of sight');
+    await go('workshop');
+    await p.tap('#t-lights');
+    await p.waitForTimeout(1200);
+    assert(await inView('#shopBody .list b'), 'the warning lights are out of sight');
+    await go('workshop');
     await p.fill('#q', 'p 0301');
     await p.waitForTimeout(1200);
+    assert(await inView('#shopBody .list b'), 'the code found is out of sight');
     assert.equal(await p.textContent('#shop [role=status]'), '1 code found');
     assert.equal(await effectsOn(p), 0, 'effects of another chapter are still on');
     await p.tap('#shopBody .list button');
     await p.waitForTimeout(1800);
     assert.equal(await p.textContent('.card h3'), 'Fault code P0301');
-    const heading = await p.evaluate(() => document.querySelector('.card h3').getBoundingClientRect().top);
-    const stage = await p.evaluate(() => document.querySelector('#stage').getBoundingClientRect().bottom);
-    assert(heading > stage && heading < 700, `the card heading is out of sight at ${heading}`);
-    assert.deepEqual(await p.locator('#labels .tag').allTextContents(), [
-      'Ignition coils',
-      'Spark plugs',
-      'Fuel injectors',
-    ]);
-    const lit = await p.evaluate(async () => {
-      const { part, hot } = await import('/js/stage.js');
-      const on = (o) => o.material === hot || o.children.some(on);
-      return Object.keys(part)
-        .filter((n) => on(part[n]))
-        .sort();
-    });
-    assert.deepEqual(lit, ['coil_1', 'injector_1', 'plug_1'], 'a code for cylinder 1 lights up that cylinder only');
+    assert(await inView('.card h3'), 'the card is out of sight');
+    // names would cover the car on a screen this small: it carries the numbers of the lines on the card
+    assert.deepEqual(await p.locator('.card .nr:visible').allTextContents(), ['1', '2', '3']);
+    assert.deepEqual(
+      await p.locator('#labels .tag').evaluateAll((l) => l.map((e) => [e.textContent, e.getAttribute('aria-label')])),
+      [
+        ['1', '1 Ignition coils'],
+        ['2', '2 Spark plugs'],
+        ['3', '3 Fuel injectors'],
+      ],
+    );
 
     await p.tap('.card .links button:text("Ignition coils")');
     await p.waitForTimeout(1500);
@@ -205,7 +225,7 @@ const checks = {
     assert(await p.isVisible('#shopBody .list'));
 
     // the way back from a card far down the list ends where it began
-    await p.fill('#q', '');
+    await p.tap('#t-parts');
     await p.locator('#shopBody .list button >> nth=60').scrollIntoViewIfNeeded();
     await p.waitForTimeout(900);
     const place = () => p.evaluate(() => Math.round(scrollY));
@@ -343,8 +363,11 @@ const checks = {
     assert.equal(await p.textContent('#price'), '₱1,532,400');
 
     // everything else that can be pressed: a control that throws fails the check through p.errors
+    await p.evaluate(() => document.getElementById('workshop').scrollIntoView());
+    const height = await p.evaluate(() => scrollY);
     for (const id of ['t-codes', 't-lights', 't-howto', 't-specs', 't-known', 'view-below', 'view-hood', 't-service'])
       await p.click('#' + id);
+    assert.equal(await p.evaluate(() => scrollY), height, 'the list is in view, so the page has no reason to move');
     const due = () => p.textContent('#shopBody .flat >> nth=0');
     assert(!(await due()).includes('Spark plugs'), 'not due at 10,000 km');
     await p.fill('#km', '120');
@@ -373,30 +396,55 @@ const checks = {
       );
       const cards = [
         ...Object.keys(D.PARTS).map((id) => ['parts:' + id, [id]]),
-        ...D.SYMPTOMS.map((s, i) => ['symptoms:' + i, s[4]]),
+        ...D.SYMPTOMS.map((s, i) => ['symptoms:' + i, s[4].map(([part]) => part)]),
         ...CODES.flatMap((group) => Object.keys(group.c).map((code) => ['codes:' + code, group.p])),
         ...D.LIGHTS.map((l, i) => ['lights:' + i, l[6]]),
-        ...D.HOWTO.map((h, i) => ['howto:' + i, h[3].filter(([, part]) => part)]),
+        ...D.HOWTO.map((h, i) => ['howto:' + i, h[3].map(([, part]) => part).filter(Boolean)]),
         ...D.KNOWN.map((k, i) => ['known:' + i, k[3]]),
       ];
-      const lit = () => {
-        let found = false;
-        for (const n of Object.values(stage.part))
-          if (n.visible) n.traverse((o) => (found ||= o.isMesh && o.material === stage.hot));
-        return found;
+      // of several like parts only the one that the text of the code names
+      const single = {
+        'codes:P0301': 'coil_1 injector_1 plug_1',
+        'codes:P0365': 'loom sens_cmp_ex',
+        'codes:P0715': 'sens_input transaxle',
+        'codes:C0037': 'wss_rl',
       };
+      const lit = () =>
+        Object.keys(stage.part).filter((n) => {
+          let on = false;
+          if (stage.part[n].visible) stage.part[n].traverse((o) => (on ||= o.isMesh && o.material === stage.hot));
+          return on;
+        });
+      const has = (id, node) =>
+        D.PARTS[id][2].split(' ').some((n) => (n.endsWith('*') ? node.startsWith(n.slice(0, -1)) : node === n));
+      const only = (id) => /\((Sport|HEV)\)$/.exec(D.PARTS[id][0])?.[1]; // the version that a part's name gives
       const wrong = [];
       document.getElementById('workshop').scrollIntoView();
       await new Promise((r) => setTimeout(r, 400));
-      for (const version of ['v-sport', 'v-hev']) {
-        document.getElementById(version).click();
+      for (const version of ['Sport', 'HEV']) {
+        document.getElementById('v-' + version.toLowerCase()).click();
         for (const [key, parts] of cards) {
           const before = document.querySelector('.card');
           shop.open(key);
           const card = document.querySelector('.card');
           if (card === before) wrong.push(key + ': does not open');
           if (/undefined|NaN|\[object/.test(card.textContent)) wrong.push(key + ': gap in text');
-          if (parts.length && !lit()) wrong.push(`${key}: names parts but nothing lights up (${version})`);
+          const nodes = lit();
+          const shown = [...new Set(parts)].filter((id) => nodes.some((n) => has(id, n)));
+          const say = (text) => wrong.push(`${key}: ${text} (${version})`);
+          if (single[key] && nodes.sort().join(' ') !== single[key]) say('lights up ' + nodes);
+          if (document.querySelectorAll('#labels .tag').length !== shown.length)
+            say('the labels do not match the parts');
+          // The part named first is on show, also when the chosen version lacks it, and the card then says so. Only a
+          // card that names parts of both versions, such as alternator and ISG, stays with the chosen one.
+          const mixed = new Set(parts.map(only).filter(Boolean)).size === 2;
+          if (
+            parts.length &&
+            (mixed ? !shown.length || shown.some((id) => (only(id) || version) !== version) : shown[0] !== parts[0])
+          )
+            say('names parts that do not light up');
+          const note = /Only the (\w+) has (all these|this) part/.exec(card.textContent)?.[1];
+          if (note !== (mixed || !parts.length ? undefined : only(parts[0]))) say('says only the ' + note);
         }
       }
       return wrong;
@@ -425,6 +473,57 @@ const checks = {
       await p.evaluate(async (b) => (await import('/js/stage.js')).setBody(b), body);
       assert(split.equals(await picture(p)), `the slider at ${end} does not show a whole car`);
     }
+
+    // a browser can take the graphics card away for a while: the car looks the same when it is back
+    const whole = await picture(p);
+    await p.evaluate(async () => {
+      const canvas = document.getElementById('gl');
+      const card = canvas.getContext('webgl2').getExtension('WEBGL_lose_context');
+      const happens = (type) => new Promise((done) => canvas.addEventListener(type, done, { once: true }));
+      const [lost, back] = [happens('webglcontextlost'), happens('webglcontextrestored')];
+      card.loseContext();
+      await lost;
+      await new Promise((done) => setTimeout(done, 100)); // not allowed before the event is over
+      card.restoreContext();
+      await back;
+    });
+    assert(whole.equals(await picture(p)), 'the car looks different after the graphics card was away');
+
+    // the keyboard focus can be seen on every kind of control, also on one that is already chosen
+    await p.click('nav a[href="#workshop"]');
+    await p.keyboard.press('Tab'); // so that the browser marks the focus for the keyboard
+    const unseen = [];
+    for (const control of [
+      'nav a',
+      '.skip',
+      '#v-sport',
+      '#p-soul',
+      '#seam',
+      '#engPlay',
+      '#a-0',
+      '#c-0',
+      '#digit',
+      '#t-parts',
+      '#q',
+      '#sys',
+      '#shopBody .list',
+      '#shopBody .list button',
+      '#view-xray',
+      '#zin',
+    ]) {
+      const box = await p.evaluate((control) => {
+        const e = document.querySelector(control);
+        document.activeElement.blur();
+        e.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const { x, y, width, height } = (e.closest('label') || e).getBoundingClientRect();
+        return { x: Math.max(0, x - 6), y: Math.max(0, y - 6), width: width + 12, height: height + 12 };
+      }, control);
+      assert(await atRest(p), 'the picture never comes to rest');
+      const before = await p.screenshot({ clip: box });
+      await p.evaluate((control) => document.querySelector(control).focus({ preventScroll: true }), control);
+      if (before.equals(await p.screenshot({ clip: box }))) unseen.push(control);
+    }
+    assert.deepEqual(unseen, []);
 
     // what someone starts on purpose still runs, and comes to rest again
     await p.click('nav a[href="#hybrid"]');
