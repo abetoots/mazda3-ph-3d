@@ -109,13 +109,19 @@ const ALSO = {
   wont: 'will not',
   doesnt: 'does not',
   tpms: 'tire pressure',
+  srs: 'airbag',
+  epb: 'parking brake',
+  radio: 'audio',
   istop: 'i-stop',
+  cvt: 'transmission', // this car has none, but many people call every automatic that
   '12v': '12-volt',
   '24v': '24-volt',
 };
-// tires, leaking and flooded find tire, leak and flood
-const stem = (w) => w.replace(/(?<=.{4})(ing|ed|es|s)$/, '');
-const FILLER = /^(a|an|the|my|i|is|it|its|in|on|of|to|and|or|at|from|when|while|with|not|car)$/; // words that name no fault
+// tires, leaking, flooded and slipping find tire, leak, flood and slip
+const stem = (w) => w.replace(/(?<=..([bdgmnprt]))\1(ing|ed)$|(?<=.{4})(ing|ed|es|s)$/, '');
+// words that name no fault
+const FILLER =
+  /^(a|an|the|my|i|is|it|its|in|on|of|to|for|and|or|at|from|when|while|with|not|car|what|why|how|where|which|do|does|can)$/;
 // a typed word and what this page calls it, with a weight: a word that few entries have says more than a common one
 const sought = (typed) => {
   const w = stem(typed),
@@ -504,7 +510,7 @@ const OVER = {
 function overview() {
   if (!api.ready() || !on) return;
   const o = OVER[view],
-    ids = view === 'xray' && only ? Object.keys(PARTS).filter((id) => PARTS[id][1] === only) : [],
+    ids = view === 'xray' && only && !sysEl.hidden ? Object.keys(PARTS).filter((id) => PARTS[id][1] === only) : [],
     pick = ids.length && ids.flatMap((id) => nodesOf[id]),
     few = S.small();
   $('shop').classList.remove('nums');
@@ -535,7 +541,7 @@ function overview() {
 let tab = 'parts',
   query = '',
   trail = [],
-  from, // where the reader left the list: page scroll, list scroll, key of the row
+  from = [], // where the reader left the list: page scroll, list scroll, key of the row
   on = false,
   body,
   tabsEl,
@@ -559,9 +565,9 @@ const row = (it) =>
 const list = (l, label) => h('ul', { className: 'list', 'aria-label': label, tabIndex: 0 }, l.map(row));
 function search() {
   // a code is a letter and four digits; a space or dash between them and the letter O for a zero do not matter
-  const [, letter, digits] = query.match(/(?:^|\s)([pcbu])[\s-]?(?=.{0,3}\d)([\do][\da-fo]{3})/i) || [],
-    typed = norm(query).split(/\s+/),
-    telling = typed.filter((w) => w && !FILLER.test(w)),
+  const [, letter, digits] = query.match(/(?:^|[^\w/])([pcbu])[\s-]?(?=.{0,3}\d)([\do][\da-fo]{3})/i) || [],
+    typed = norm(query).match(/\w+([^\w\s]\w+)*/g) || [], // "brakes?" is brakes, but "a/c" and "0W-20" stay whole
+    telling = typed.filter((w) => !FILLER.test(w)),
     words = (telling.length ? telling : typed).map(sought);
   if (letter) {
     const code = (letter + digits.replace(/o/gi, '0')).toUpperCase(),
@@ -759,12 +765,48 @@ function reveal() {
     top = api.cover() + 8;
   if (y < top - 1 || y > innerHeight - 200) scrollBy({ top: y - top, behavior: S.calm ? 'auto' : 'smooth' });
 }
-export function open(key, back) {
-  const it = byKey[key];
-  if (!it) return;
-  if (!trail.length) from = [scrollY, body.querySelector('.list')?.scrollTop, key];
-  if (!back && trail.at(-1) !== key) trail.push(key);
-  const prev = byKey[trail.at(-2)],
+// The browser's Back button leads back through the cards, like the button on them: a history entry notes which cards were
+// open and where the page stood when a link or the next card led away. The entry of a chapter link has no such note.
+let linked = false; // whether such a link made the current entry
+const leave = () => history.replaceState({ ...history.state, trail, y: scrollY }, '');
+addEventListener('click', (e) => history.state?.trail && e.target.closest('a') && leave(), true);
+addEventListener('popstate', ({ state }) => {
+  if (state?.trail) back(state.trail, state.y);
+  linked = !state?.trail;
+});
+function back(to, y) {
+  const same = `${to}` === `${trail}`;
+  // shortcut: a card left by a tab or a search keeps its entry, so Back then does nothing once, until someone minds
+  if (same && !linked) y = scrollY;
+  trail = to;
+  // one frame later, because the browser itself first heads for a place that it remembers and drops the focus
+  requestAnimationFrame(() => {
+    if (!same) trail.length ? card() : backToRow();
+    scrollTo({ top: y ?? (trail.length ? scrollY : from[0]), behavior: 'instant' });
+    if (y === undefined && trail.length) reveal();
+  });
+}
+function backToRow() {
+  render();
+  const [, top, key] = from,
+    l = body.querySelector('.list');
+  if (l) l.scrollTop = top;
+  (body.querySelector(`[data-key="${key}"]`) || body.querySelector('button'))?.focus({ preventScroll: true });
+}
+export function open(key) {
+  if (!byKey[key]) return;
+  if (trail.at(-1) !== key) {
+    leave();
+    if (!trail.length) from = [scrollY, body.querySelector('.list')?.scrollTop, key];
+    trail = [...trail, key];
+    history.pushState({ trail, made: true }, '');
+  }
+  card();
+  reveal();
+}
+function card() {
+  const it = byKey[trail.at(-1)],
+    prev = byKey[trail.at(-2)],
     t = h('h3', { tabIndex: -1 }, it.tab === 'codes' ? 'Fault code ' + it.title : it.title),
     lone = onlyOn(it.parts);
   body.replaceChildren(
@@ -776,16 +818,8 @@ export function open(key, back) {
         {
           type: 'button',
           className: 'back',
-          onclick: () => {
-            trail.pop();
-            if (prev) return open(trail.at(-1), true);
-            render();
-            const [y, top, key] = from,
-              l = body.querySelector('.list');
-            if (l) l.scrollTop = top;
-            (body.querySelector(`[data-key="${key}"]`) || body.querySelector('button'))?.focus({ preventScroll: true });
-            scrollTo({ top: y, behavior: 'instant' });
-          },
+          // after a chapter link the entry before this one is not the list or the card that led here
+          onclick: () => (history.state?.made ? history.back() : back(trail.slice(0, -1))),
         },
         prev ? 'Back to ' + (prev.title.length > 26 ? 'the last page' : prev.title) : 'Back to the list',
       ),
@@ -805,7 +839,6 @@ export function open(key, back) {
   one = it.one;
   focus(it.rows);
   t.focus({ preventScroll: true });
-  reveal();
 }
 let views = () => {};
 const now = () => (view === 'xray' && shown.length ? focus(shown) : overview());

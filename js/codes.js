@@ -57,8 +57,8 @@ export const CODES = [
   },
   {
     p: ['sens_ckp', 'loom'],
-    u: 2,
-    a: 'The engine may stop without warning. Check the connector and look for metal dust on the sensor tip.',
+    u: 3,
+    a: 'Park in a safe place: the engine may stop without warning. Check the connector and look for metal dust on the sensor tip.',
     c: { P0335: 'Crankshaft sensor: no or bad signal' },
   },
   {
@@ -229,7 +229,7 @@ export const CODES = [
   {
     p: ['sens_oilpress'],
     u: 2,
-    a: 'Check the connector above the oil filter for oil.',
+    a: 'If the red oil light is on too, stop the engine at once: the pressure may really be low. Check the connector above the oil filter for oil.',
     c: {
       P0196: 'Oil temperature sensor: reading does not fit',
       P0197: 'Oil temperature sensor: signal low',

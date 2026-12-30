@@ -19,7 +19,6 @@
       <style>
         #loadText,
         #load b,
-        #tools,
         #gl {
           display: none;
         }
@@ -268,7 +267,7 @@
           <div class="panel">
             <h2>Floods, coding days and service</h2>
             <label class="range" for="flood"
-              ><span>Flood depth: <b id="floodV">8</b> inches</span
+              ><span>Flood depth: <b id="floodV">8 inches</b></span
               ><input type="range" id="flood" min="0" max="45" value="8"
             /></label>
             <p class="read"><b id="floodT"></b><span id="floodD"></span></p>
@@ -327,8 +326,9 @@
           <div class="panel wide">
             <h2>Workshop</h2>
             <p>
-              Tap any part on the car, or start from what you see, what you hear or the code that a fault-code scanner
-              shows.
+              Start from what you see, what you hear or the code that a fault-code scanner shows<span class="tap"
+                >, or tap any part on the car</span
+              >.
             </p>
             <div class="tabs scroll" role="tablist" aria-label="Workshop tools" id="tabs"></div>
             <div id="shop"></div>
@@ -360,7 +360,8 @@
       document.getElementById('app').addEventListener('error', () => {
         document.getElementById('loadText').textContent =
           'The 3D library could not load, so the car, the prices and the workshop are missing. Check your connection, then reload the page.';
-        document.querySelectorAll('#load b, #tools, #gl').forEach((e) => e.remove());
+        document.documentElement.classList.add('nocar');
+        document.querySelectorAll('#load b, #gl').forEach((e) => e.remove());
       });
     </script>
     <!-- for the claude.ai copy only: keeps what a visitor typed or picked when a new version loads -->

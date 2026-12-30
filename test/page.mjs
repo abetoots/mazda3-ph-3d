@@ -14,13 +14,8 @@ const TYPE = {
   '.txt': 'text/plain',
 };
 
-// software rendering, so this also runs on a machine without a graphics card
-const browser = await chromium.launch({
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
-});
-
 // The page as a visitor gets it.
-async function visit({ missing, before, ...options } = {}) {
+async function visit(browser, { missing, before, ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options });
   const p = await context.newPage();
   if (before) await p.addInitScript(before);
@@ -31,10 +26,20 @@ async function visit({ missing, before, ...options } = {}) {
         return type.startsWith('webgl') ? null : get.call(this, type, ...rest);
       };
     });
+  // what the browser and the page say about the thing that this visit leaves out
+  const expected = {
+    model: /^Failed to load resource.*\/car\.txt$|^Error: model 404/,
+    webgl: /^THREE.*Error creating WebGL context|^Error: no WebGL/,
+    library: /^Failed to load resource.*\/three\.module\.js$/,
+  }[missing];
   p.errors = [];
-  p.on('pageerror', (e) => p.errors.push(e.stack));
+  const note = (text) => expected?.test(text) || p.errors.push(text);
+  p.on('pageerror', (e) => note(e.stack));
   // the fonts come from the network, and the page does without them when it is offline
-  p.on('console', (m) => m.type() === 'error' && !m.location().url.includes('//fonts.') && p.errors.push(m.text()));
+  p.on('console', (m) => {
+    const { url } = m.location();
+    if (m.type() === 'error' && !url.includes('//fonts.')) note(`${m.text()} ${url}`);
+  });
   await p.route('**/*', (route) => {
     const { host, pathname } = new URL(route.request().url());
     if (host !== 'page.test') return route.continue();
@@ -53,18 +58,47 @@ async function visit({ missing, before, ...options } = {}) {
     });
   return p;
 }
-// true once 30 screen refreshes bring no new picture, false if it still changes after 20 seconds
-const atRest = (p) =>
+// waits until the page has stopped scrolling: 15 screen refreshes at the same place
+const still = (p) =>
   p.evaluate(async () => {
+    for (let n = 0, y; n < 15; y = scrollY) {
+      await new Promise(requestAnimationFrame);
+      n = scrollY === y ? n + 1 : 0;
+    }
+  });
+const arrived = async (p, chapter) => {
+  await p.waitForSelector(`nav a[href="#${chapter}"][aria-current]`);
+  await still(p);
+};
+// goes to a chapter by the menu; p.click() would scroll the page before it clicks
+const go = async (p, chapter) => {
+  await p.dispatchEvent(`nav a[href="#${chapter}"]`, 'click');
+  await arrived(p, chapter);
+};
+const opened = (p, title) => p.waitForSelector(`.card h3:text-is("${title}")`);
+const closed = (p) => p.waitForSelector('.card', { state: 'detached' });
+// true once 30 screen refreshes bring no new picture, false if there still are some after 20 seconds or after `most`
+const atRest = (p, most = Infinity) =>
+  p.evaluate(async (most) => {
     const stage = await import('/js/stage.js');
-    const end = performance.now() + 20000;
-    for (let still = 0, last = -1; performance.now() < end; last = stage.frames) {
+    const [first, end] = [stage.frames, performance.now() + 20000];
+    for (let still = 0, last = -1; performance.now() < end && stage.frames - first <= most; last = stage.frames) {
       await new Promise(requestAnimationFrame);
       still = stage.frames === last ? still + 1 : 0;
       if (still === 30) return true;
     }
     return false;
-  });
+  }, most);
+// the chapters, except one, in which the picture does not come to rest
+const restless = async (p, { except, most } = {}) => {
+  const moving = [];
+  for (const chapter of await p.locator('.flow section').evaluateAll((all) => all.map((e) => e.id))) {
+    if (chapter === except) continue;
+    await go(p, chapter);
+    if (!(await atRest(p, most))) moving.push(chapter);
+  }
+  return moving;
+};
 // the picture of the car, as bytes
 const picture = async (p) => {
   assert(await atRest(p), 'the picture never comes to rest');
@@ -74,21 +108,33 @@ const effectsOn = (p) =>
   p.evaluate(async () => (await import('/js/stage.js')).fxG.children.filter((c) => c.visible).length);
 
 // the 3D car is not there: prices, flood advice, number coding, the chapters and the workshop still work
-async function withoutCar(missing) {
-  const p = await visit({ missing });
+async function withoutCar(browser, missing) {
+  const p = await visit(browser, { missing });
   await p.waitForFunction(() => document.getElementById('loadText').textContent.includes('could not'));
-  await p.click('nav a[href="#workshop"]');
-  await p.waitForTimeout(900);
-  await p.fill('#q', 'P0301');
-  await p.click('#shopBody .list button');
-  assert.equal(await p.textContent('.card h3'), 'Fault code P0301');
+  await go(p, 'workshop');
+  // how urgent it is, in words
+  for (const [title, urgency] of Object.entries({
+    'Will not start: clicks or silence': 'It will not drive until this is fixed',
+    'Engine oil pressure': 'Stop now',
+    'Check engine, steady': 'Drive gently and fix it soon',
+    'i-stop, amber': 'Fix it when convenient',
+    'Engine cold': 'Nothing is broken',
+  })) {
+    await p.fill('#q', title);
+    await p.click('#shopBody .list button');
+    await opened(p, title);
+    assert.equal(await p.textContent('.card .urgent'), urgency, title);
+  }
   // what people type, and the entry that has to come first
   for (const [words, title] of Object.entries({
-    'code PO3O1': 'P0301', // the letter O for a zero
+    'code:PO3O1': 'P0301', // the letter O for a zero
     P0420: 'P0421', // an unknown code: its closest neighbor
     'cab fan': 'Blower fan', // no code, although every letter could be part of one
-    "won't start": 'Will not start: clicks or silence',
+    flooded: 'Drove through a flood', // by water, not by fuel: whoever starts a wet engine wrecks it
+    "engine won't start": 'Will not start: clicks or silence',
+    'belt slipping': 'Squeal or rattle at the belts',
     'the engine light is on': 'Check engine, steady', // words that name no fault do not count
+    'what is i-stop?': 'i-stop does not work', // nor does the question mark
     'horn not working': 'Horns', // a rare word counts more than a common one
     lean: 'Misfire or lean codes', // not "clean": words are compared from their start
     '0301': 'P0301', // unless no word starts that way
@@ -103,6 +149,17 @@ async function withoutCar(missing) {
   }
   await p.fill('#q', 'P9999');
   assert((await p.textContent('#shopBody')).includes('P9999 is not in the list'));
+
+  // what only moves the car is not offered, because it would do nothing
+  const dead = () =>
+    p
+      .locator('#engPlay, #engRpm, #hold, #tools, .tap, .steps button, .mini')
+      .evaluateAll((all) => all.filter((e) => e.checkVisibility()).map((e) => e.id || e.textContent));
+  await p.click('#t-howto');
+  await p.click('#shopBody .list button');
+  assert.deepEqual(await dead(), []);
+  await p.click('#t-specs');
+  assert.deepEqual(await dead(), []);
 
   for (const [chapter, slider] of Object.entries({ bodies: 'seam', engine: 'engDeg', cornering: 'bend' })) {
     await p.click(`nav a[href="#${chapter}"]`);
@@ -147,14 +204,13 @@ async function withoutCar(missing) {
     }
   assert((await p.textContent('#coding')).includes('can go out'), 'the coding day follows a change to the HEV');
   assert((await p.textContent('#choose h2')).includes(peso(base.hev - base.sport)), 'the heading names the difference');
-  p.errors = p.errors.filter((e) => !/404|WebGL/.test(e)); // the errors this check causes itself
   return p;
 }
 
 const checks = {
   // a phone: nothing sticks out, buttons and text are big enough, and a fault code leads to its parts and back
-  async phone() {
-    const p = await visit({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+  async phone(browser) {
+    const p = await visit(browser, { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 360, 'the page scrolls sideways');
     const small = await p.evaluate(() =>
       [...document.querySelectorAll('button,select,input:not([type=radio]),.seg span,.paints span,nav a')]
@@ -180,27 +236,23 @@ const checks = {
         const { top } = document.querySelector(what).getBoundingClientRect();
         return top >= document.getElementById('stage').getBoundingClientRect().bottom && top < innerHeight - 40;
       }, what);
-    const go = async (chapter) => {
-      await p.tap(`nav a[href="#${chapter}"]`);
-      await p.waitForTimeout(1500);
-    };
-    await go('safety');
+    await go(p, 'safety');
     await p.tap('#a-0');
-    await p.waitForTimeout(1200);
+    await still(p);
     assert(await inView('#adasT'), 'the text about the safety feature is out of sight');
-    await go('workshop');
+    await go(p, 'workshop');
     await p.tap('#t-lights');
-    await p.waitForTimeout(1200);
+    await still(p);
     assert(await inView('#shopBody .list b'), 'the warning lights are out of sight');
-    await go('workshop');
+    await go(p, 'workshop');
     await p.fill('#q', 'p 0301');
-    await p.waitForTimeout(1200);
+    await still(p);
     assert(await inView('#shopBody .list b'), 'the code found is out of sight');
     assert.equal(await p.textContent('#shop [role=status]'), '1 code found');
     assert.equal(await effectsOn(p), 0, 'effects of another chapter are still on');
     await p.tap('#shopBody .list button');
-    await p.waitForTimeout(1800);
-    assert.equal(await p.textContent('.card h3'), 'Fault code P0301');
+    await opened(p, 'Fault code P0301');
+    await still(p);
     assert(await inView('.card h3'), 'the card is out of sight');
     // names would cover the car on a screen this small: it carries the numbers of the lines on the card
     assert.deepEqual(await p.locator('.card .nr:visible').allTextContents(), ['1', '2', '3']);
@@ -213,39 +265,69 @@ const checks = {
       ],
     );
 
-    await p.tap('.card .links button:text("Ignition coils")');
-    await p.waitForTimeout(1500);
-    assert.equal(await p.textContent('.card h3'), 'Ignition coils');
+    // back from another chapter, or from another card, means back to the line that led there
+    const place = () => p.evaluate(() => Math.round(scrollY));
+    const link = p.locator('.card .links button:text("Ignition coils")');
+    await link.scrollIntoViewIfNeeded();
+    await still(p);
+    const line = await place();
+    for (const look of [() => arrived(p, 'engine'), () => p.waitForTimeout(300)]) {
+      await p.dispatchEvent('nav a[href="#engine"]', 'click');
+      await look(); // the second time only until the page is on its way
+      await p.goBack();
+      await arrived(p, 'workshop');
+      assert.equal(await place(), line);
+    }
+    await link.tap();
+    await opened(p, 'Ignition coils');
     assert.equal(await p.textContent('.card .back'), 'Back to P0301');
     await p.tap('.card .back');
-    await p.waitForTimeout(300);
-    assert.equal(await p.textContent('.card h3'), 'Fault code P0301');
+    await opened(p, 'Fault code P0301');
+    await still(p);
+    assert.equal(await place(), line);
     await p.tap('.card .back');
-    await p.waitForTimeout(300);
+    await closed(p);
     assert(await p.isVisible('#shopBody .list'));
 
-    // the way back from a card far down the list ends where it began
+    // the way back from a card far down the list ends where it began, by its own button and by the one of the browser
     await p.tap('#t-parts');
-    await p.locator('#shopBody .list button >> nth=60').scrollIntoViewIfNeeded();
-    await p.waitForTimeout(900);
-    const place = () => p.evaluate(() => Math.round(scrollY));
-    const before = await place();
-    await p.locator('#shopBody .list button >> nth=60').click();
-    await p.waitForTimeout(1500);
-    assert((await place()) < before, 'the opened card is in view');
-    await p.click('.card .back');
-    assert.equal(await place(), before);
+    const row = p.locator('#shopBody .list button >> nth=60');
+    for (const back of [() => p.goBack(), () => p.tap('.card .back')]) {
+      await row.scrollIntoViewIfNeeded();
+      await still(p);
+      const before = await place();
+      await row.tap();
+      await p.waitForSelector('.card');
+      await still(p);
+      assert((await place()) < before, 'the opened card is in view');
+      await back();
+      await closed(p);
+      await still(p);
+      assert.equal(await place(), before);
+    }
 
     for (const id of ['view-below', 'view-hood', 'view-xray']) {
-      const y = await p.evaluate(() => scrollY);
+      const y = await place();
       const box = await p.locator('#' + id).boundingBox();
       await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); // p.tap() can scroll by itself
-      await p.waitForTimeout(900);
-      assert.equal(await p.getAttribute('#' + id, 'aria-pressed'), 'true');
-      assert.equal(await p.evaluate(() => scrollY), y, `#${id} makes the page jump`);
+      await p.waitForSelector(`#${id}[aria-pressed=true]`);
+      await still(p);
+      assert.equal(await place(), y, `#${id} makes the page jump`);
     }
     const [views, zoom] = [await p.locator('#views').boundingBox(), await p.locator('#zin').boundingBox()];
     assert(views.x + views.width <= zoom.x, 'the view buttons cover the zoom button');
+    await p.tap('#t-service');
+    assert.equal(
+      await p.locator('#shopBody .nr:visible').count(),
+      0,
+      'one name has room on the car, so nothing is numbered',
+    );
+
+    // what moves by itself stops within seconds (WCAG 2.2.2), except for the engine, which has a button for it
+    const scrolling = (how) => p.evaluate((how) => (document.documentElement.style.scrollBehavior = how), how);
+    await scrolling('auto'); // saves half a minute
+    assert.deepEqual(await restless(p, { except: 'engine' }), []);
+    await scrolling('');
 
     // the smallest phone, on the card with the most suspects: no label covers another one or a button
     await p.setViewportSize({ width: 320, height: 568 });
@@ -264,6 +346,12 @@ const checks = {
       );
     });
     assert.deepEqual(covered, []);
+    // the car does not cover the field that a keyboard leads to
+    await go(p, 'workshop');
+    await p.focus('#tabs [tabindex="0"]');
+    await p.keyboard.press('Tab');
+    await still(p);
+    assert(await inView('#q:focus'), 'the search field has the focus and is out of sight');
     // the wider text spacing some people need to read (WCAG 1.4.12)
     await p.addStyleTag({
       content:
@@ -274,13 +362,13 @@ const checks = {
   },
 
   // a computer: mouse, keyboard, and every single card
-  async desk() {
-    const p = await visit();
+  async desk(browser) {
+    const p = await visit(browser);
     const [menu, room] = await p.evaluate(() =>
       ['scrollWidth', 'clientWidth'].map((k) => document.querySelector('nav')[k]),
     );
     assert(menu <= room, `the menu is ${menu} px wide and has ${room} px`);
-    await p.click('nav a[href="#workshop"]');
+    await go(p, 'workshop');
     assert(await atRest(p), 'the picture never comes to rest');
     assert.equal(await effectsOn(p), 0, 'effects of another chapter are still on');
     const at = await p.evaluate(async () => {
@@ -290,25 +378,22 @@ const checks = {
     });
     assert(at, 'the battery is nowhere to be seen');
     await p.mouse.move(...at);
-    await p.waitForTimeout(250);
-    assert.equal(await p.textContent('#hover'), '12-volt battery');
+    await p.waitForSelector('#hover :text-is("12-volt battery")');
     await p.mouse.click(...at);
-    await p.waitForTimeout(1200);
-    assert.equal(await p.textContent('.card h3'), '12-volt battery');
+    await opened(p, '12-volt battery');
 
     // a control that is in view but not in the active chapter brings up its own scene, and it is cleaned up after
     await p.evaluate(() => {
       document.documentElement.style.scrollBehavior = 'auto';
       document.getElementById('choose').scrollIntoView();
     });
-    await p.waitForTimeout(400);
+    await arrived(p, 'choose');
     await p.evaluate(() => document.getElementById('flood').focus({ preventScroll: true }));
     await p.keyboard.press('End');
-    await p.waitForTimeout(300);
-    assert.equal(await p.getAttribute('nav a[href="#philippines"]', 'aria-current'), 'true');
+    await arrived(p, 'philippines');
     assert.equal(await effectsOn(p), 2, 'water and its marker');
     await p.evaluate(() => document.getElementById('workshop').scrollIntoView());
-    await p.waitForTimeout(1200);
+    await arrived(p, 'workshop');
     assert.equal(await effectsOn(p), 0, 'the water is still there');
 
     await p.focus('#t-parts');
@@ -317,8 +402,7 @@ const checks = {
     assert.equal(await p.getAttribute('#t-symptoms', 'aria-selected'), 'true');
     await p.focus('#shopBody .list button');
     await p.keyboard.press('Enter');
-    await p.waitForTimeout(500);
-    assert.equal(await p.evaluate(() => document.activeElement.tagName), 'H3', 'focus moves to the opened card');
+    await p.waitForSelector('.card h3:focus'); // the focus moves to the opened card
 
     // the keyboard way from a chapter to the car, its view buttons and back, without a jump of the page,
     // which can only happen in a window so narrow that the car stands above the text
@@ -341,22 +425,35 @@ const checks = {
     assert.deepEqual(await focused(), ['skip', y], 'the last Tab leads back to the chapter');
     await p.setViewportSize({ width: 1280, height: 800 });
 
-    // back to the list means back to the same row
+    // back to the list means back to the same row, by the button on the card and by the one of the browser
     await p.click('#t-parts');
     const row = p.locator('#shopBody .list button >> nth=70');
     await row.scrollIntoViewIfNeeded();
-    const place = () => p.evaluate(() => document.querySelector('#shopBody .list').scrollTop);
-    const [top, name] = [await place(), await row.locator('b').textContent()];
+    const top = await p.evaluate(() => document.querySelector('#shopBody .list').scrollTop);
+    const name = await row.locator('b').textContent();
+    const inList = async () => {
+      await p.waitForSelector(`#shopBody .list button:focus :text-is("${name}")`);
+      assert.equal(await p.evaluate(() => document.querySelector('#shopBody .list').scrollTop), top);
+    };
+    for (const back of [() => p.goBack(), () => p.click('.card .back')]) {
+      await row.click();
+      await opened(p, name);
+      await back();
+      await inList();
+    }
+    // also when the card stayed open while someone looked at another chapter
     await row.click();
+    await go(p, 'engine');
+    await go(p, 'workshop');
     await p.click('.card .back');
-    assert.equal(await place(), top);
-    assert.equal(await p.evaluate(() => document.activeElement.querySelector('b')?.textContent), name);
+    await inList();
 
     // a part of the other version can be looked at without changing what the visitor chose
     await p.selectOption('#sys', 'hev');
     const isg = () => p.evaluate(async () => (await import('/js/stage.js')).part.isg.visible);
     assert(await isg(), 'the hybrid parts are missing');
     await p.fill('#q', '24-volt battery');
+    assert(!(await isg()), 'the car still follows a filter that is no longer on the page');
     await p.click('#shopBody .list button');
     assert((await p.textContent('.card')).includes('Only the HEV has this part.'));
     assert(await p.isChecked('#v-sport'));
@@ -372,6 +469,7 @@ const checks = {
     assert(!(await due()).includes('Spark plugs'), 'not due at 10,000 km');
     await p.fill('#km', '120');
     assert((await due()).includes('Spark plugs'), 'replaced at 120,000 km');
+    assert.equal(await p.locator('#shopBody .nr:visible').count(), 0, 'the car carries names, so nothing is numbered');
     await p.click('#t-specs');
     const fuses = FUSES.reduce((n, [, , list]) => n + list.length, 0);
     assert.equal(await p.locator('#shopBody .specs tr:has(td + td)').count(), fuses, 'every fuse has its row');
@@ -390,9 +488,11 @@ const checks = {
       assert(Math.abs(mm - drawn[i]) < 20, `the page says ${mm} mm, the model has ${drawn[i]}`),
     );
 
+    await p.evaluate(() => document.getElementById('workshop').scrollIntoView());
+    await arrived(p, 'workshop');
     const wrong = await p.evaluate(async () => {
-      const [shop, stage, D, { CODES }] = await Promise.all(
-        ['shop', 'stage', 'data', 'codes'].map((f) => import(`/js/${f}.js`)),
+      const [THREE, shop, stage, D, { CODES }] = await Promise.all(
+        ['three', '/js/shop.js', '/js/stage.js', '/js/data.js', '/js/codes.js'].map((file) => import(file)),
       );
       const cards = [
         ...Object.keys(D.PARTS).map((id) => ['parts:' + id, [id]]),
@@ -405,9 +505,39 @@ const checks = {
       // of several like parts only the one that the text of the code names
       const single = {
         'codes:P0301': 'coil_1 injector_1 plug_1',
+        'codes:P0302': 'coil_2 injector_2 plug_2',
+        'codes:P0303': 'coil_3 injector_3 plug_3',
+        'codes:P0304': 'coil_4 injector_4 plug_4',
+        'codes:P2302': 'coil_1 loom',
+        'codes:P2305': 'coil_2 loom',
+        'codes:P2308': 'coil_3 loom',
+        'codes:P2311': 'coil_4 loom',
+        'codes:P0340': 'loom sens_cmp_in',
         'codes:P0365': 'loom sens_cmp_ex',
         'codes:P0715': 'sens_input transaxle',
-        'codes:C0037': 'wss_rl',
+        'codes:P0720': 'sens_output transaxle',
+        'codes:C0030': 'wss_fl',
+        'codes:C0033': 'wss_fr',
+        'codes:C0036': 'wss_rl',
+        'codes:C0039': 'wss_rr',
+      };
+      const ray = new THREE.Raycaster();
+      ray.layers.enableAll();
+      // does the end of a pointer, give or take 3 pixels, meet one of these pieces?
+      const meets = (line, pieces) => {
+        const [x, y, angle] = line.style.transform.match(/-?[\d.]+(e-\d+)?/g).map(Number);
+        const end = [
+          x + Math.cos(angle) * parseFloat(line.style.width),
+          y + Math.sin(angle) * parseFloat(line.style.width),
+        ];
+        const { clientWidth, clientHeight } = stage.stageEl;
+        return [-3, 0, 3].some((dx) =>
+          [-3, 0, 3].some((dy) => {
+            const spot = [((end[0] + dx) / clientWidth) * 2 - 1, 1 - ((end[1] + dy) / clientHeight) * 2];
+            ray.setFromCamera(new THREE.Vector2(...spot), stage.camera);
+            return ray.intersectObjects(pieces.map((n) => stage.part[n])).length;
+          }),
+        );
       };
       const lit = () =>
         Object.keys(stage.part).filter((n) => {
@@ -419,8 +549,6 @@ const checks = {
         D.PARTS[id][2].split(' ').some((n) => (n.endsWith('*') ? node.startsWith(n.slice(0, -1)) : node === n));
       const only = (id) => /\((Sport|HEV)\)$/.exec(D.PARTS[id][0])?.[1]; // the version that a part's name gives
       const wrong = [];
-      document.getElementById('workshop').scrollIntoView();
-      await new Promise((r) => setTimeout(r, 400));
       for (const version of ['Sport', 'HEV']) {
         document.getElementById('v-' + version.toLowerCase()).click();
         for (const [key, parts] of cards) {
@@ -445,6 +573,21 @@ const checks = {
             say('names parts that do not light up');
           const note = /Only the (\w+) has (all these|this) part/.exec(card.textContent)?.[1];
           if (note !== (mixed || !parts.length ? undefined : only(parts[0]))) say('says only the ' + note);
+          if (!key.startsWith('symptoms:')) continue;
+          stage.cam.cur = null; // no flight to the new view
+          for (const { frames } = stage; stage.frames === frames;) await new Promise(requestAnimationFrame);
+          const lines = [...document.querySelectorAll('#labels i')];
+          shown.forEach((id, i) => {
+            const { hidden } = lines[i];
+            if (
+              hidden ||
+              !meets(
+                lines[i],
+                nodes.filter((n) => has(id, n)),
+              )
+            )
+              say('no pointer ends on ' + id);
+          });
         }
       }
       return wrong;
@@ -453,16 +596,10 @@ const checks = {
     return p;
   },
 
-  // reduced motion: nothing moves by itself, and a still picture costs no frames
-  async calm() {
-    const p = await visit({ reducedMotion: 'reduce' });
-    const moving = [];
-    for (const chapter of await p.locator('nav a').evaluateAll((links) => links.map((a) => a.hash))) {
-      await p.click(`nav a[href="${chapter}"]`);
-      await p.waitForTimeout(1500);
-      if (!(await atRest(p))) moving.push(chapter);
-    }
-    assert.deepEqual(moving, []);
+  // reduced motion: nothing moves by itself, a new chapter takes a few pictures at most
+  async calm(browser) {
+    const p = await visit(browser, { reducedMotion: 'reduce' });
+    assert.deepEqual(await restless(p, { most: 5 }), []);
 
     // the ends of the split view show one whole car
     for (const [body, end] of Object.entries({ sd: '0', fb: '100' })) {
@@ -510,6 +647,8 @@ const checks = {
       '#shopBody .list button',
       '#view-xray',
       '#zin',
+      '#gl',
+      'footer a',
     ]) {
       const box = await p.evaluate((control) => {
         const e = document.querySelector(control);
@@ -536,19 +675,18 @@ const checks = {
     return p;
   },
 
-  nomodel: () => withoutCar('model'), // the file does not arrive
-  nowebgl: () => withoutCar('webgl'), // the browser can't draw 3D
+  nomodel: (browser) => withoutCar(browser, 'model'), // the file does not arrive
+  nowebgl: (browser) => withoutCar(browser, 'webgl'), // the browser can't draw 3D
 
   // three.js does not arrive: the page says so instead of loading forever
-  async nolibrary() {
-    const p = await visit({ missing: 'library' });
+  async nolibrary(browser) {
+    const p = await visit(browser, { missing: 'library' });
     await p.waitForFunction(() => document.getElementById('loadText').textContent.includes('library could not load'));
-    p.errors = [];
     return p;
   },
 
   // claude.ai reloads the page for a new version and hands the typed values back
-  async restore() {
+  async restore(browser) {
     const typed = [
       ['flood', '8', '26'],
       ['engDeg', '60', '300'],
@@ -557,11 +695,10 @@ const checks = {
       ['digit', '', '7'],
       ['q', '', 'P0421'],
     ];
-    const p = await visit({
+    const p = await visit(browser, {
       before: `window.claude = { hot: { snapshot(f) { window.saved = f; }, ready(cb) { cb({ n: 0, _: ${JSON.stringify(typed)} }); } } };`,
     });
-    await p.waitForTimeout(1200);
-    assert.equal(await p.textContent('#price'), '₱1,890,000');
+    await p.waitForSelector('#price:text-is("₱1,890,000")');
     assert.equal(await p.textContent('#floodT'), 'Do not drive in');
     assert.match(await p.textContent('#coding'), /Thursday.*can go out/);
     assert.equal(await p.inputValue('#engDeg'), '300');
@@ -572,9 +709,10 @@ const checks = {
     return p;
   },
 
-  // text stands out enough from its background in all seven paint colors (WCAG AA)
-  async contrast() {
-    const p = await visit();
+  // text, the edges of fields and the ring around what has the focus stand out in all seven paint colors (WCAG AA)
+  async contrast(browser) {
+    const p = await visit(browser);
+    await p.keyboard.press('Tab'); // so that the browser marks the focus for the keyboard
     const weak = await p.evaluate(async () => {
       const { open } = await import('/js/shop.js');
       const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -591,15 +729,16 @@ const checks = {
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
       };
       const ratio = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+      const layers = (e) => (e ? [...layers(e.parentElement), getComputedStyle(e)] : []);
+      const behind = (e) => layers(e).reduce((bg, s) => over(rgba(s.backgroundColor), bg), [255, 255, 255]);
       const measure = (e, pseudo) => {
         const style = getComputedStyle(e, pseudo);
-        const above = [];
-        for (let a = e; a; a = a.parentElement) above.unshift(getComputedStyle(a));
-        const under = above.reduce((bg, s) => over(rgba(s.backgroundColor), bg), [255, 255, 255]);
+        const under = behind(e);
         const text = rgba(style.color);
-        text[3] *= above.reduce((o, s) => o * s.opacity, pseudo ? +style.opacity : 1);
+        text[3] *= layers(e).reduce((o, s) => o * s.opacity, pseudo ? +style.opacity : 1);
         return ratio(over(text, under), under) / (parseFloat(style.fontSize) >= 24 ? 3 : 4.5);
       };
+      const line = (e, color) => ratio(over(rgba(color), behind(e)), behind(e.parentElement)) / 3;
       const still = document.createElement('style');
       still.textContent = '*{transition:none!important}';
       document.head.append(still);
@@ -619,6 +758,14 @@ const checks = {
               weak.push(`${paint.id}: "${e.textContent.trim().slice(0, 30)}"`);
           if (measure(document.getElementById('q'), '::placeholder') < 1) weak.push(paint.id + ': search placeholder');
         }
+        for (const field of document.querySelectorAll('#q, #sys, #digit'))
+          if (line(field, getComputedStyle(field).borderTopColor) < 1) weak.push(`${paint.id}: edge of #${field.id}`);
+        for (const what of ['.skip', 'footer a']) {
+          const e = document.querySelector(what);
+          e.focus({ preventScroll: true });
+          const { outlineStyle, outlineColor } = getComputedStyle(e);
+          if (outlineStyle === 'none' || line(e, outlineColor) < 1) weak.push(`${paint.id}: focus on ${what}`);
+        }
       }
       return [...new Set(weak)];
     });
@@ -630,18 +777,20 @@ const checks = {
 const queue = process.argv[2] ? [process.argv[2]] : Object.keys(checks);
 let failed = 0;
 async function work() {
+  const browser = await chromium.launch();
   for (let name; (name = queue.shift());)
     try {
       assert(checks[name], `there is no check "${name}"`);
-      const p = await checks[name]();
+      const p = await checks[name](browser);
       assert.deepEqual(p.errors, [], 'errors in the browser console');
-      await p.context().close();
       console.log('ok     ', name);
     } catch (e) {
       failed = 1;
       console.log('FAILED ', name, '\n' + e.stack);
+    } finally {
+      for (const context of browser.contexts()) await context.close(); // a page left open keeps drawing
     }
+  await browser.close();
 }
 await Promise.all([work(), work()]); // two at a time: more of them slow each other down
-await browser.close();
 process.exit(failed);

@@ -1170,7 +1170,7 @@ export const PARTS = {
 export const SYMPTOMS = [
   [
     'Will not start: clicks or silence',
-    'no crank dead start button battery',
+    'engine no crank dead start button battery',
     4,
     'Press the brake firmly, put the lever in P or N and look at the lights when you press start.',
     [
@@ -1180,13 +1180,13 @@ export const SYMPTOMS = [
       ['shift', 'Starts in N but not in P. The transmission does not report its position.'],
       ['isg', 'HEV only: starts from cold but will not restart after i-stop.'],
     ],
-    'If the car says it cannot find the key, touch the key fob to the start button and press.',
+    'If the car stood in water, do not start it: have it towed. If it says it cannot find the key, touch the key fob to the start button and press.',
   ],
   [
     'Cranks but does not start',
-    'turns over no start flooded fuel',
+    'turns over no start hard to start fuel',
     4,
-    'Wait 10 seconds, hold the accelerator and the brake fully down, then press start. This clears a flooded engine.',
+    'If the car stood in water, do not start it: have it towed. Otherwise wait 10 seconds, hold the accelerator and the brake fully down, then press start. This clears an engine flooded with fuel.',
     [
       ['fuel_pump', 'No short hum from the rear seat area when the ignition comes on.'],
       ['sens_ckp', 'No engine speed on the scanner while cranking, P0335.'],
@@ -1320,7 +1320,7 @@ export const SYMPTOMS = [
   ],
   [
     'Squeal or rattle at the belts',
-    'belt noise chirp front engine',
+    'belt noise chirp slip front engine',
     1,
     'Note whether it happens cold, wet or with the air-con on.',
     [
@@ -1359,7 +1359,7 @@ export const SYMPTOMS = [
   ],
   [
     'Pulls to one side',
-    'wheel alignment drift',
+    'wheel alignment drift left right',
     2,
     'Check all tire pressures cold.',
     [
@@ -1438,7 +1438,7 @@ export const SYMPTOMS = [
   ],
   [
     'Transmission shudders or shifts hard',
-    'transmission jerk flare slip',
+    'transmission jerk flare slipping',
     2,
     'Note the speed, the gear and whether the car was hot.',
     [
@@ -1475,7 +1475,7 @@ export const SYMPTOMS = [
   ],
   [
     'Drove through a flood',
-    'baha water flooded engine',
+    'baha water stood submerged flooded engine will not start',
     3,
     'If water reached the floor or the engine stopped, do not try to start it. Have it towed.',
     [
@@ -1949,10 +1949,11 @@ export const HOWTO = [
     ['Temperature climbs', 'Engine too hot', 'P111A'],
   ],
   [
-    'Clear a flooded engine',
+    'Clear a flooded engine (too much fuel)',
     'o',
     'None.',
     [
+      ['Rule out water first. If the car stood in a flood, do not start it: have it towed.'],
       ['If it does not start within 5 seconds, wait 10 seconds.'],
       ['Press the accelerator all the way down and hold it. Hold the brake too.'],
       ['Press the start button. As soon as it fires, release the accelerator.'],

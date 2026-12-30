@@ -328,6 +328,11 @@ const setTick = (f) => {
   tick = f;
   if (f) S.ticks.add(f);
 };
+const REST = 5000; // what moves without being asked to stops after this many ms (WCAG 2.2.2), with reduced motion at once
+const drift = (f) => {
+  const end = S.calm ? 0 : performance.now() + REST;
+  setTick((dt, now) => now < end && f(dt));
+};
 
 // ---------- chapters ----------
 const chapters = {
@@ -440,6 +445,7 @@ const chapters = {
       flows().visible = true;
       this.v = 0;
       this.last = '';
+      this.end = performance.now() + REST;
       setTick((dt, now) => this.step(dt, now));
     },
     off() {
@@ -451,7 +457,9 @@ const chapters = {
     soc: 0.5,
     held: false,
     last: '',
-    step(dt) {
+    step(dt, now) {
+      if (this.held || this.v > 0) this.end = now + REST;
+      else if (this.last === 'stop' && (S.calm || now > this.end)) return false;
       let m;
       if (this.held) {
         m = this.v < 28 && this.soc > 0.06 ? 'assist' : 'engine';
@@ -481,7 +489,6 @@ const chapters = {
       $('hSocV').textContent = Math.round(this.soc * 100) + '%';
       const f = fx.flow.children;
       f[0].visible = m === 'assist' || m === 'regen';
-      if (S.calm && m === 'stop') return false; // reduced motion: nothing moves until the pedal is pressed
       f[0].material.uniforms.t.value += dt * (m === 'regen' ? 1.1 : -1.1);
       f[1].material.uniforms.t.value = f[2].material.uniforms.t.value += dt * 0.35;
       const w = (this.v / 3.6 / 0.3255) * dt;
@@ -571,13 +578,9 @@ const chapters = {
       cones(f.cones);
       for (const [k, x, y, a] of f.actors || []) actor(k, x, y, a);
       if (f.lane) lanes().visible = true;
-      setTick(
-        S.calm
-          ? null
-          : (dt) => {
-              for (const c of fx.cones.children) c.material.uniforms.t.value += dt;
-            },
-      );
+      drift((dt) => {
+        for (const c of fx.cones.children) c.material.uniforms.t.value += dt;
+      });
     },
   },
   cabin: {
@@ -611,13 +614,9 @@ const chapters = {
       S.view({ az: 62, el: 5, t: [0.55, 0, 0.55], w: 5.7, h: 1.9, fov: 22 });
       water().visible = gauge().visible = true;
       this.show(true);
-      setTick(
-        S.calm
-          ? null
-          : (dt) => {
-              fx.water.material.uniforms.t.value += dt;
-            },
-      );
+      drift((dt) => {
+        fx.water.material.uniforms.t.value += dt;
+      });
     },
     off() {
       S.stop(this.a);
@@ -630,7 +629,7 @@ const chapters = {
         m = inch * 0.0254,
         from = this.level,
         here = ready && current === 'philippines';
-      $('floodV').textContent = inch;
+      $('floodV').textContent = inch + (inch === 1 ? ' inch' : ' inches');
       S.stop(this.a);
       if (here)
         this.a = S.tween(first ? 900 : 260, (t) => {
@@ -990,7 +989,7 @@ const back = { az: 205, el: 30, t: [-2.2, -0.2, 0.3], w: 9.4, h: 7.4, fov: 28 },
 const ADAS = [
   {
     n: 'Smart Brake Support',
-    on: 'HEV, perhaps the Sport.', // the note below the text says why
+    on: 'HEV. Sources disagree about the Sport, see below.',
     d: 'Warns, then brakes if you are about to hit what is ahead. On the HEV it also reads motorcycles, oncoming cars and traffic crossing your turn.',
     cones: [
       [2.24, 0, 0.55, 0, 9, 11, 0.2],
@@ -1005,7 +1004,7 @@ const ADAS = [
   },
   {
     n: 'Radar Cruise Control',
-    on: 'HEV, perhaps the Sport.',
+    on: 'HEV. Sources disagree about the Sport, see below.',
     d: 'Holds your set speed and the gap to the vehicle ahead.',
     cones: [[2.24, 0, 0.55, 0, 8, 15, 0.1]],
     actors: [['jeepney', 13.5, 0, 0]],
@@ -1015,7 +1014,7 @@ const ADAS = [
   },
   {
     n: 'Lane Departure Warning and Lane Keep Assist',
-    on: 'HEV, perhaps the Sport.',
+    on: 'HEV. Sources disagree about the Sport, see below.',
     d: 'Reads the painted lines and nudges the steering if you drift out without signaling. No paint, no help.',
     cones: [[0.42, 0, 1.24, 0, 26, 12, 1.2]],
     lane: 1,
@@ -1489,6 +1488,10 @@ addEventListener('resize', () => {
   where();
   frameArea();
 });
+// the browser puts what gets the focus in the middle of the window, which on a narrow screen is half under the car
+document.querySelector('.flow').addEventListener('keyup', (e) => {
+  if (e.key === 'Tab' && narrow.matches) e.target.scrollIntoView({ block: 'nearest' });
+});
 
 // ---------- keyboard way from a chapter to the car and back ----------
 // The car comes before all chapters, so a plain Tab out of it would scroll back to the first one.
@@ -1552,5 +1555,6 @@ S.load((n) => {
     console.error(e);
     ready = false;
     $('loadText').textContent = 'The 3D car could not load here. The text, prices and workshop lists still work.';
-    for (const e of [$('loadBar').parentNode, $('hint').parentNode, S.canvas]) e.remove(); // nothing to wait for or turn
+    root.classList.add('nocar');
+    for (const e of [$('loadBar').parentNode, S.canvas]) e.remove(); // nothing to wait for or turn
   });
