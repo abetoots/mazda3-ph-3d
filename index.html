@@ -6,7 +6,7 @@
     <!-- search text for the claude.ai copy of this page, unused elsewhere -->
     <meta
       name="claude:search"
-      content="Interactive 3D explainer and workshop guide to the 2027 Mazda3 sold in the Philippines. Pick sedan or fastback, Sport or HEV and a paint colour, see the price, then scroll through a cutaway engine, the mild hybrid, cornering, safety sensors, cabin, flood depth and number coding. A workshop section finds parts, symptoms, fault codes, warning lights, fluids and fuses on an X-ray car. Unofficial car configurator, cutaway and repair reference."
+      content="Interactive 3D explainer and workshop guide to the 2027 Mazda3 sold in the Philippines. Pick sedan or fastback, Sport or HEV and a paint color, see the price, then scroll through a cutaway engine, the mild hybrid, cornering, safety sensors, cabin, flood depth and number coding. A workshop section finds parts, symptoms, fault codes, warning lights, fluids and fuses on an X-ray car. Unofficial car configurator, cutaway and repair reference."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -15,11 +15,19 @@
       href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Tenor+Sans&display=swap"
     />
     <link rel="stylesheet" href="style.css" />
+    <noscript>
+      <style>
+        #loadText,
+        #load b {
+          display: none;
+        }
+      </style>
+    </noscript>
     <script type="importmap">
       {
         "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
-          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+          "three": "./three/three.module.js",
+          "three/addons/": "./three/addons/"
         }
       }
     </script>
@@ -28,10 +36,10 @@
     <header>
       <a class="brand" href="#top">Mazda3 in the Philippines</a>
       <nav class="scroll" aria-label="Chapters">
-        <a href="#top">Configure</a><a href="#light">Light</a><a href="#bodies">Bodies</a><a href="#engine">Engine</a
-        ><a href="#hybrid">Hybrid</a><a href="#cornering">Cornering</a><a href="#safety">Safety</a
-        ><a href="#cabin">Cabin</a><a href="#philippines">Floods and coding</a><a href="#choose">Sport or HEV</a
-        ><a href="#workshop" class="key">Workshop</a>
+        <a href="#top">Configure</a><a href="#light">Reflections</a><a href="#bodies">Bodies</a
+        ><a href="#engine">Engine</a><a href="#hybrid">Hybrid</a><a href="#cornering">Cornering</a
+        ><a href="#safety">Safety</a><a href="#cabin">Cabin</a><a href="#philippines">Floods and coding</a
+        ><a href="#choose">Sport or HEV</a><a href="#workshop" class="key">Workshop</a>
       </nav>
     </header>
 
@@ -41,14 +49,15 @@
           id="gl"
           tabindex="0"
           role="img"
-          aria-label="3D model of the Mazda3. Drag or use the arrow keys to turn it, plus and minus to zoom."
+          aria-label="3D model of the Mazda3. Drag or use the arrow keys to turn it, plus and minus to zoom. Escape goes back to the text."
         ></canvas>
-        <div id="labels" aria-hidden="true"></div>
+        <div id="labels"></div>
         <div id="load" role="status">
           <span id="loadText">Loading the 3D car</span><b><i id="loadBar"></i></b>
+          <noscript>The 3D car, the prices and the workshop need JavaScript.</noscript>
         </div>
         <div id="tools">
-          <span id="hint">Drag to turn the car</span><button type="button" id="zin" aria-label="Zoom in">+</button
+          <span id="hint">Drag to turn</span><button type="button" id="zin" aria-label="Zoom in">+</button
           ><button type="button" id="zout" aria-label="Zoom out">−</button>
         </div>
       </div>
@@ -58,8 +67,8 @@
           <div class="panel">
             <h1>The 2027 Mazda3, inside and out</h1>
             <p class="lead">
-              An unofficial 3D guide to the car sold in the Philippines. Set it up in your colour, see how it works,
-              then use the <a href="#workshop">workshop</a> to trace a symptom or fault code to the part behind it.
+              An unofficial 3D guide to the Sport and the HEV (hybrid) sold in the Philippines. Set up the car, see how
+              it works, or trace a symptom or fault code in the <a href="#workshop">workshop</a>.
             </p>
             <div class="opts">
               <fieldset class="seg">
@@ -73,11 +82,11 @@
                 ><label><input type="radio" name="trim" id="v-hev" value="hev" /><span>HEV</span></label>
               </fieldset>
             </div>
+            <p class="price"><output id="price"></output><span id="priceNote"></span></p>
             <fieldset class="paints">
               <legend>Paint: <b id="paintName">Soul Red Crystal</b></legend>
               <div id="paints"></div>
             </fieldset>
-            <p class="price"><output id="price">₱1,532,400</output><span id="priceNote"></span></p>
             <dl class="facts" id="facts"></dl>
           </div>
         </section>
@@ -92,10 +101,11 @@
             <label class="range" for="lamp"
               ><span>Move the lamp across the car</span><input type="range" id="lamp" min="0" max="100" value="38"
             /></label>
-            <p class="small">
-              The strip lights are calculated for every pixel, so they slide over the surface the way showroom tubes do.
-              Try it on Jet Black, then on Snowflake White.
-            </p>
+            <p>Compare a dark paint with a light one:</p>
+            <div class="links">
+              <button type="button" data-paint="black">Jet Black</button
+              ><button type="button" data-paint="white">Snowflake White</button>
+            </div>
           </div>
         </section>
 
@@ -103,8 +113,8 @@
           <div class="panel">
             <h2>Two cars behind one nose</h2>
             <p>
-              Drag the seam. In front of the windscreen the two are alike. Behind it the fastback has a thick rear
-              pillar and a short tail, and the sedan is 20 cm longer with a bigger boot.
+              Move the slider. In front of the windshield the two are alike. Behind it the fastback has a thick rear
+              pillar and a short tail, and the sedan is 20 cm longer with a bigger trunk.
             </p>
             <label class="range" for="seam"
               ><span class="ends"><b>Sedan</b><b>Fastback</b></span
@@ -125,7 +135,7 @@
 
         <section id="engine">
           <div class="panel">
-            <h2>It squeezes harder than most petrol engines</h2>
+            <h2>It squeezes harder than most gasoline engines</h2>
             <p>
               Each cylinder holds 541 cc with the piston down. With the piston up, that is packed into 41.6 cc: a ratio
               of 13 to 1. On paper that lifts the ceiling on efficiency from 60% at 10 to 1 up to 64%. Fuel sprayed
@@ -133,7 +143,7 @@
               so it runs on 91 to 95 RON.
             </p>
             <div class="row">
-              <button type="button" id="engPlay" aria-pressed="true">Pause engine</button
+              <button type="button" id="engPlay">Pause engine</button
               ><label class="range" for="engRpm"
                 ><span>Speed <b id="engRpmV">30</b> rpm</span
                 ><input type="range" id="engRpm" min="4" max="160" value="30"
@@ -150,8 +160,9 @@
               <li><i style="--c: #a39a90"></i><b>Exhaust</b> burnt gas out</li>
             </ol>
             <p class="small">
-              The marked stroke is cylinder 1, at the belt end. Firing order is 1-3-4-2. The model runs far slower than
-              the real idle of about 600 rpm.
+              The marked stroke is cylinder 1, at the belt end. Firing order is
+              <span style="white-space: nowrap">1-3-4-2</span>. The model runs far slower than the real idle of about
+              600 rpm.
             </p>
           </div>
         </section>
@@ -198,10 +209,10 @@
 
         <section id="cornering">
           <div class="panel">
-            <h2>It leans on the front tyres as you turn in</h2>
+            <h2>It leans on the front tires as you turn in</h2>
             <p>
               G-Vectoring Control Plus trims engine torque by a hair when you turn the wheel, which presses the front
-              tyres down. It hands the torque back in mid-corner. As you straighten up, it brushes the outer brakes to
+              tires down. It hands the torque back in mid-corner. As you straighten up, it brushes the outer brakes to
               pull the car out of the turn.
             </p>
             <label class="range" for="bend"
@@ -209,7 +220,7 @@
             /></label>
             <p class="read">
               <b id="bendT">Turning in</b
-              ><span id="bendD">Torque eases off for a moment and load moves to the front tyres.</span>
+              ><span id="bendD">Torque eases off for a moment and load moves to the front tires.</span>
             </p>
             <p class="small">
               Lean and dive are exaggerated about ten times. In the real car you only feel it as fewer small steering
@@ -225,9 +236,13 @@
             <p class="read"><b id="adasT"></b><span id="adasD"></span></p>
             <p class="small">
               Fans show where each sensor looks, not its true range. These systems assist and can miss things, so the
-              driver stays responsible. Mazda’s update for the 2027 models made the longer list standard on the Sport,
-              but the spec page and June brochure still show the shorter one. Ask the dealer to confirm on the actual
-              unit.
+              driver stays responsible.
+            </p>
+            <p class="small">
+              Sources disagree about the Sport. Mazda’s June brochure and spec page give it only Blind Spot Monitoring
+              and the rear cross-traffic warning. News of the 2027 update adds Smart Brake Support, radar cruise
+              control, lane keep assist, automatic high beam and Driver Attention Alert. Ask the dealer to show you
+              these on the actual unit.
             </p>
           </div>
         </section>
@@ -318,9 +333,9 @@
       <div>
         <h2>Sources and limits</h2>
         <p>
-          This page is unofficial and not connected with Mazda or its Philippine distributor. The car was modelled by
+          This page is unofficial and not connected with Mazda or its Philippine distributor. The car was modeled by
           hand from published dimensions, drawings and factory location diagrams. It is not Mazda CAD, so treat
-          positions as accurate to a few centimetres and small parts as simplified.
+          positions as accurate to a few centimeters and small parts as simplified.
         </p>
         <p>
           Prices and equipment are as published in December 2026. Service data comes from Mazda’s owner’s manual for
@@ -332,7 +347,6 @@
       </div>
     </footer>
 
-    <noscript><p style="padding: 20px">The 3D car and the workshop finder need JavaScript.</p></noscript>
     <script type="module" src="js/show.js" id="app"></script>
     <script>
       document.getElementById('app').addEventListener('error', () => {

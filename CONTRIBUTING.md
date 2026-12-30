@@ -38,13 +38,15 @@ npm run check
 
 ## Change the page
 
-The [README](README.md#what-is-where) shows which file does what. There is nothing to build: change a file and reload the page. Before you send a change, install the test tools once:
+The [README](README.md#what-is-where) shows which file does what. There is nothing to build: change a file and reload the page. Leave `three/` as it is. It holds unchanged files from version 0.187.0 of the [three package](https://www.npmjs.com/package/three).
+
+Before you send a change, install the test tools once:
 
 ```bash
 npm install && npx playwright install chromium
 ```
 
-Then run all checks. They use the page in a hidden browser, like a visitor with a phone and one with a computer, and take about two minutes:
+Then run all checks. They use the page in a hidden browser, like a visitor with a phone and one with a computer, and take about three minutes:
 
 ```bash
 npm test
@@ -58,7 +60,11 @@ npx prettier@3.10.3 --write .
 
 ## Change the 3D car
 
-The car is drawn by Python scripts, so you change numbers instead of pulling shapes with a mouse. You need Python 3.13, about 1.5 GB of free space, and `npm install` from the step above. The commands are for macOS and Linux. On Windows, use WSL. Set it up once:
+The car is drawn by Python scripts, so you change numbers instead of pulling shapes with a mouse. You need Python 3.13, about 1.5 GB of free space, and `npm install` from the step above.
+
+The scripts run on Linux and on Windows with an Intel or AMD processor, and on Macs with an Apple chip. On Windows, type the commands in [WSL](https://learn.microsoft.com/windows/wsl/install). Older Macs with an Intel chip can't run them, because Blender offers no package for those.
+
+Set it up once:
 
 ```bash
 python3.13 -m venv .venv && .venv/bin/pip install -r model/requirements.txt
@@ -74,8 +80,8 @@ PYTHON=$PWD/.venv/bin/python model/build.sh
 | ------------------------- | ---------------------------------------------------------------- |
 | `body_def.py`, `field.py` | the measured outline of both bodies, turned into smooth surfaces |
 | `ext.py`, `rear.py`       | body panels, glass, lights and badges                            |
-| `wheel.py`                | wheel and tyre                                                   |
-| `eng.py`                  | engine, gearbox and engine bay                                   |
+| `wheel.py`                | wheel and tire                                                   |
+| `eng.py`                  | engine, transmission and engine bay                              |
 | `chassis.py`              | brakes, suspension, steering, fuel, electrics and sensors        |
 | `cabin.py`                | seats, dashboard, doors and airbags                              |
 | `actors.py`               | the jeepney, rider and pedestrian                                |
@@ -90,7 +96,7 @@ To see one group of parts without a full rebuild, run its script and take a pict
 cd model && ../.venv/bin/python eng.py && ../.venv/bin/python pv.py look.png eng.pkl eng
 ```
 
-Sizes are in metres: x points to the front of the car, y to its left and z up. The name of a part in the scripts is also its name in `js/data.js`. If you add, rename or remove one, change both, and `npm run check` tells you what you missed. Format scripts with [Black](https://black.readthedocs.io) 26.12.0 and `black -l 120 model`.
+Sizes are in meters: x points to the front of the car, y to its left and z up. The name of a part in the scripts is also its name in `js/data.js`. If you add, rename or remove one, change both, and `npm run check` tells you what you missed. Format scripts with [Black](https://black.readthedocs.io) 26.12.0 and `black -l 120 model`.
 
 ## Send your change
 
@@ -98,4 +104,4 @@ Sizes are in metres: x points to the front of the car, y to its left and z up. T
 2. Run `npm run check`. If you changed more than facts, run `npm test` too.
 3. Open a pull request. Say what you changed and give the source of every new figure.
 
-We publish your change under the same [MIT licence](LICENSE) as the rest of the project.
+We publish your change under the same [MIT license](LICENSE) as the rest of the project.

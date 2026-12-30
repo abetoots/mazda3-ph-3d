@@ -1,4 +1,4 @@
-"""Measured geometry -> smooth fields for both bodies. Sections are (y,z) from the centre line down to the sill."""
+"""Measured geometry -> smooth fields for both bodies. Sections are (y,z) from the center line down to the sill."""
 
 import numpy as np, pickle, os, sys
 from scipy.ndimage import map_coordinates, spline_filter
@@ -946,7 +946,7 @@ class Body:
             y = np.abs(P[:, 1])
             k = 0.022 + 0.02 * ss(0.3, 0.6, y)
             a = np.where(m, smin(a, s.bump(P), k), a)
-        # wheel-arch lips swell the side by a few millimetres and fade over the crease radius
+        # wheel-arch lips swell the side by a few millimeters and fade over the crease radius
         for cx, r1 in ((1.3625, 0.452), (-1.3625, 0.480)):
             r = np.hypot(P[:, 0] - cx, P[:, 2] - 0.325)
             t = np.clip((r1 + 0.07 - r) / (r1 - 0.31), 0, 1)

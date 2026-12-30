@@ -160,7 +160,7 @@ def rear(b, kind, F, W):
     # rear bumper
     bot = c.R(q["bot"])
     a = c.S(arc(-1.3625, 0.38, q["arc1"], 190, 24))
-    o = ring(low[::-1], ll[k : j + 1][::-1] if 1 else 0, seam, a, np.array([a[-1], bot[0]]), bot)
+    o = ring(low[::-1], ll[k : j + 1][::-1], seam, a, np.array([a[-1], bot[0]]), bot)
     pr = SY(
         c.R(
             [

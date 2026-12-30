@@ -29,7 +29,7 @@ def roof_z(x, y):
 
 
 def loft(n, m, S, cap=True, ang=50, **kw):
-    """Closed sections S[i,k,3] skinned in order; ends fanned to their centre."""
+    """Closed sections S[i,k,3] skinned in order; ends fanned to their center."""
     S = np.asarray(S, float)
     a, b = S.shape[:2]
     V = S.reshape(-1, 3)
@@ -75,7 +75,7 @@ g_ = lambda u, c, w: np.exp(-(((u - c) / w) ** 2))
 
 
 def pad(n, m, path, W, Th, front, seam=(), back=0.0, k=25, **kw):
-    """Upholstered cushion: path of centres (x,z) with half width W, thickness Th, front(u) = face relief."""
+    """Upholstered cushion: path of centers (x,z) with half width W, thickness Th, front(u) = face relief."""
     path = np.asarray(path, float)
     t = np.gradient(path, axis=0)
     t /= np.linalg.norm(t, axis=1)[:, None]
@@ -302,7 +302,7 @@ def dash():
         )
     B("dash", "plastic", (0.5875, -0.440, 0.585), (0.004, 0.440, 0.160), 0.002, rot=(0, -3, 0))
     B("dash", "satin", (0.583, -0.440, 0.648), (0.006, 0.090, 0.012), 0.003)
-    # centre: climate strip, then the piano-black panel that runs into the console
+    # center: climate strip, then the piano-black panel that runs into the console
     B("climate", "piano", (0.565, 0, 0.735), (0.030, 0.315, 0.050), 0.008, 2, rot=(0, 12, 0))
     for s in (-1, 1):
         C("climate", "satin", (0.545, s * 0.122, 0.739), V3(-1, 0, 0.2), 0.0225, 0.026, 30, 0.003)
@@ -393,10 +393,7 @@ def wheel():
         g = Pg(pts).buffer(0.006).buffer(-0.006).buffer(0.004)
         r = np.array(g.exterior.coords)[:-1]
         r = resample(r, 0.012)
-        ring_ = lambda d, k: [
-            P(*(np.array(p) * 1.0), d)
-            for p in (np.array(g.buffer(-k).exterior.coords)[:-1][:0] if False else r * (1 - k) + r.mean(0) * k)
-        ]
+        ring_ = lambda d, k: [P(*p, d) for p in r * (1 - k) + r.mean(0) * k]
         loft(
             "steering_wheel", m, [ring_(d0, 0.06), ring_(d0 + 0.004, 0), ring_(d1 - 0.004, 0), ring_(d1, 0.08)], ang=40
         )
@@ -671,32 +668,16 @@ def shell():
             )
         loft(nm, "soft", L, side=1)
         a = V3(L[-1][1][0] - 0.03, L[-1][1][1] - 0.006, 1.075)
-        (
-            T(
-                "belt_front",
-                "belt",
-                [
-                    (a[0], a[1] - 0.004, a[2]),
-                    (a[0] + 0.02, a[1] - 0.022, 0.95),
-                    (-0.300, 0.600, 0.70),
-                    (-0.260, 0.612, 0.42),
-                ],
-                0.0,
-                4,
-                side=1,
-            )
-            if False
-            else sweep(
-                "belt_front",
-                "belt",
-                spl(
-                    [(a[0], a[1] - 0.010, 1.075), (-0.372, 0.655, 0.90), (-0.330, 0.640, 0.66), (-0.300, 0.640, 0.42)],
-                    0.05,
-                ),
-                [(-0.022, -0.0008), (0.022, -0.0008), (0.022, 0.0008), (-0.022, 0.0008)],
-                (0, 1, 0),
-                side=1,
-            )
+        sweep(
+            "belt_front",
+            "belt",
+            spl(
+                [(a[0], a[1] - 0.010, 1.075), (-0.372, 0.655, 0.90), (-0.330, 0.640, 0.66), (-0.300, 0.640, 0.42)],
+                0.05,
+            ),
+            [(-0.022, -0.0008), (0.022, -0.0008), (0.022, 0.0008), (-0.022, 0.0008)],
+            (0, 1, 0),
+            side=1,
         )
         B("belt_front", "plastic", (a[0], a[1] - 0.008, 1.080), (0.050, 0.016, 0.070), 0.008, 2, side=1)
         C("belt_front", "plastic", (-0.170, 0.735, 0.455), "z", 0.040, 0.070, 24, 0.006, side=1)

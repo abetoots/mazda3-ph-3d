@@ -3,13 +3,9 @@ import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
 import { chromium } from 'playwright';
+import { FUSES } from '../js/data.js';
 
 const root = path.resolve(import.meta.dirname, '..');
-const cdn = '/npm/three@' + JSON.parse(fs.readFileSync(path.join(root, 'package.json'))).devDependencies.three;
-assert(
-  fs.readFileSync(path.join(root, 'index.html'), 'utf8').includes(cdn + '/'),
-  'index.html and package.json must name the same three.js version',
-);
 const TYPE = {
   '.js': 'text/javascript',
   '.html': 'text/html',
@@ -23,46 +19,130 @@ const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 });
 
-// The page as a visitor gets it. three.js comes from node_modules instead of the CDN.
+// The page as a visitor gets it.
 async function visit({ missing, before, ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options });
   const p = await context.newPage();
   if (before) await p.addInitScript(before);
+  if (missing === 'webgl')
+    await p.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+        return type.startsWith('webgl') ? null : get.call(this, type, ...rest);
+      };
+    });
   p.errors = [];
   p.on('pageerror', (e) => p.errors.push(e.stack));
-  p.on('console', (m) => m.type() === 'error' && p.errors.push(m.text()));
+  // the fonts come from the network, and the page does without them when it is offline
+  p.on('console', (m) => m.type() === 'error' && !m.location().url.includes('//fonts.') && p.errors.push(m.text()));
   await p.route('**/*', (route) => {
-    const url = new URL(route.request().url());
-    if (missing === 'library' && url.host !== 'page.test') return route.abort();
-    const file =
-      url.host === 'page.test'
-        ? path.join(root, url.pathname)
-        : url.host === 'cdn.jsdelivr.net'
-          ? path.join(root, 'node_modules/three', url.pathname.replace(cdn, ''))
-          : null;
-    if (!file) return route.continue();
-    if (!fs.existsSync(file) || (missing === 'model' && file.endsWith('car.txt')))
-      return route.fulfill({ status: 404, body: '' });
+    const { host, pathname } = new URL(route.request().url());
+    if (host !== 'page.test') return route.continue();
+    const file = path.join(root, pathname);
+    const gone = { model: '/car.txt', library: '/three/' }[missing];
+    if (!fs.existsSync(file) || (gone && pathname.startsWith(gone))) return route.fulfill({ status: 404, body: '' });
     route.fulfill({
       body: fs.readFileSync(file),
       contentType: TYPE[path.extname(file)] || 'application/octet-stream',
     });
   });
   await p.goto('http://page.test/index.html');
-  if (!missing) await p.waitForFunction('window.ready === 1', null, { timeout: 60000 });
+  if (!missing)
+    await p.waitForFunction('window.ready === 1', null, { timeout: 60000 }).catch((e) => {
+      throw Error([...p.errors, e.message].join('\n')); // the page's own error says more than "timeout"
+    });
   return p;
 }
-const frames = (p) => p.evaluate(async () => (await import('/js/stage.js')).frames);
-// true once the picture has stayed the same for a moment, false if it still changes after 20 seconds
-const atRest = async (p) => {
-  for (let i = 0, last = -1, now; i < 25; i++, last = now) {
-    if ((now = await frames(p)) === last) return true;
-    await p.waitForTimeout(800);
-  }
-  return false;
+// true once 30 screen refreshes bring no new picture, false if it still changes after 20 seconds
+const atRest = (p) =>
+  p.evaluate(async () => {
+    const stage = await import('/js/stage.js');
+    const end = performance.now() + 20000;
+    for (let still = 0, last = -1; performance.now() < end; last = stage.frames) {
+      await new Promise(requestAnimationFrame);
+      still = stage.frames === last ? still + 1 : 0;
+      if (still === 30) return true;
+    }
+    return false;
+  });
+// the picture of the car, as bytes
+const picture = async (p) => {
+  assert(await atRest(p), 'the picture never comes to rest');
+  return p.locator('#stage').screenshot();
 };
 const effectsOn = (p) =>
   p.evaluate(async () => (await import('/js/stage.js')).fxG.children.filter((c) => c.visible).length);
+
+// the 3D car is not there: prices, flood advice, number coding, the chapters and the workshop still work
+async function withoutCar(missing) {
+  const p = await visit({ missing });
+  await p.waitForFunction(() => document.getElementById('loadText').textContent.includes('could not'));
+  await p.click('nav a[href="#workshop"]');
+  await p.waitForTimeout(900);
+  await p.fill('#q', 'P0301');
+  await p.click('#shopBody .list button');
+  assert.equal(await p.textContent('.card h3'), 'Fault code P0301');
+  await p.fill('#q', 'P0420');
+  assert.equal(await p.textContent('#shopBody .list b'), 'P0421', 'an unknown code shows its closest neighbours');
+  await p.fill('#q', 'cab fan');
+  assert.equal(await p.textContent('#shopBody .list b'), 'Blower fan', 'words are not taken for a code');
+  for (const [words, title] of Object.entries({
+    "won't start": 'Will not start: clicks or silence',
+    'flat tyres': 'Change a flat tire',
+    stalling: 'Engine stops while driving',
+    squeaks: 'Brakes squeal',
+    'handbrake motors': 'Electric parking brake motors',
+  })) {
+    await p.fill('#q', words);
+    assert((await p.locator('#shopBody .list b').allTextContents()).includes(title), `"${words}" finds "${title}"`);
+  }
+
+  for (const [chapter, slider] of Object.entries({ bodies: 'seam', engine: 'engDeg', cornering: 'bend' })) {
+    await p.click(`nav a[href="#${chapter}"]`);
+    await p.fill('#' + slider, '80');
+  }
+  await p.click('#a-3');
+  assert.equal(await p.textContent('#adasT'), 'Blind Spot Monitoring');
+  await p.click('#c-2');
+  assert.equal(await p.textContent('#cabT'), 'Seven airbags');
+
+  assert.equal(await p.textContent('#floodT'), 'Better wait', 'advice before anyone moves the slider');
+  for (const [inch, advice] of Object.entries({
+    0: 'Dry road',
+    1: 'Go slowly',
+    5: 'Go slowly',
+    6: 'Better wait',
+    12: 'Better wait',
+    13: 'Do not drive in',
+    40: 'Do not drive in',
+  })) {
+    await p.fill('#flood', inch);
+    assert.equal(await p.textContent('#floodT'), advice, `at ${inch} inches`);
+  }
+  for (const [digits, day] of ['12 Monday', '34 Tuesday', '56 Wednesday', '78 Thursday', '90 Friday'].map((s) =>
+    s.split(' '),
+  ))
+    for (const digit of digits) {
+      await p.selectOption('#digit', digit);
+      assert((await p.textContent('#coding')).includes(day), `a plate ending in ${digit} is coded on ${day}`);
+    }
+
+  const base = { sport: 1510000, hev: 1890000 };
+  const extra = { soul: 22400, machine: 16800, white: 0, polymetal: 0, blue: 0, black: 0, quartz: 0 };
+  const peso = (n) => '₱' + n.toLocaleString('en-PH');
+  for (const version in base)
+    for (const paint in extra) {
+      await p.evaluate(
+        (ids) => ids.forEach((id) => document.getElementById(id).click()),
+        ['v-' + version, 'p-' + paint],
+      );
+      assert.equal(await p.textContent('#price'), peso(base[version] + extra[paint]));
+    }
+  assert((await p.textContent('#coding')).includes('can go out'), 'the coding day follows a change to the HEV');
+  assert((await p.textContent('#choose h2')).includes(peso(base.hev - base.sport)), 'the heading names the difference');
+  p.errors = p.errors.filter((e) => !/404|WebGL/.test(e)); // the errors this check causes itself
+  return p;
+}
 
 const checks = {
   // a phone: nothing sticks out, buttons and text are big enough, and a fault code leads to its parts and back
@@ -104,8 +184,16 @@ const checks = {
       'Spark plugs',
       'Fuel injectors',
     ]);
+    const lit = await p.evaluate(async () => {
+      const { part, hot } = await import('/js/stage.js');
+      const on = (o) => o.material === hot || o.children.some(on);
+      return Object.keys(part)
+        .filter((n) => on(part[n]))
+        .sort();
+    });
+    assert.deepEqual(lit, ['coil_1', 'injector_1', 'plug_1'], 'a code for cylinder 1 lights up that cylinder only');
 
-    await p.tap('.card .links button >> nth=0');
+    await p.tap('.card .links button:text("Ignition coils")');
     await p.waitForTimeout(1500);
     assert.equal(await p.textContent('.card h3'), 'Ignition coils');
     assert.equal(await p.textContent('.card .back'), 'Back to P0301');
@@ -115,6 +203,18 @@ const checks = {
     await p.tap('.card .back');
     await p.waitForTimeout(300);
     assert(await p.isVisible('#shopBody .list'));
+
+    // the way back from a card far down the list ends where it began
+    await p.fill('#q', '');
+    await p.locator('#shopBody .list button >> nth=60').scrollIntoViewIfNeeded();
+    await p.waitForTimeout(900);
+    const place = () => p.evaluate(() => Math.round(scrollY));
+    const before = await place();
+    await p.locator('#shopBody .list button >> nth=60').click();
+    await p.waitForTimeout(1500);
+    assert((await place()) < before, 'the opened card is in view');
+    await p.click('.card .back');
+    assert.equal(await place(), before);
 
     for (const id of ['view-below', 'view-hood', 'view-xray']) {
       const y = await p.evaluate(() => scrollY);
@@ -126,12 +226,40 @@ const checks = {
     }
     const [views, zoom] = [await p.locator('#views').boundingBox(), await p.locator('#zin').boundingBox()];
     assert(views.x + views.width <= zoom.x, 'the view buttons cover the zoom button');
+
+    // the smallest phone, on the card with the most suspects: no label covers another one or a button
+    await p.setViewportSize({ width: 320, height: 568 });
+    await p.evaluate(async () => {
+      const [{ open }, { SYMPTOMS }] = await Promise.all([import('/js/shop.js'), import('/js/data.js')]);
+      const most = Math.max(...SYMPTOMS.map((s) => s[4].length));
+      open('symptoms:' + SYMPTOMS.findIndex((s) => s[4].length === most));
+    });
+    assert(await atRest(p), 'the picture never comes to rest');
+    const covered = await p.evaluate(() => {
+      const all = [...document.querySelectorAll('#labels .tag:not([hidden]), #views, #tools')];
+      const over = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      const box = (e) => e.getBoundingClientRect();
+      return all.flatMap((a, i) =>
+        all.slice(i + 1).flatMap((b) => (over(box(a), box(b)) ? [a.textContent + ' / ' + b.textContent] : [])),
+      );
+    });
+    assert.deepEqual(covered, []);
+    // the wider text spacing some people need to read (WCAG 1.4.12)
+    await p.addStyleTag({
+      content:
+        'body * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }',
+    });
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 320, 'wide text sticks out');
     return p;
   },
 
   // a computer: mouse, keyboard, and every single card
   async desk() {
     const p = await visit();
+    const [menu, room] = await p.evaluate(() =>
+      ['scrollWidth', 'clientWidth'].map((k) => document.querySelector('nav')[k]),
+    );
+    assert(menu <= room, `the menu is ${menu} px wide and has ${room} px`);
     await p.click('nav a[href="#workshop"]');
     assert(await atRest(p), 'the picture never comes to rest');
     assert.equal(await effectsOn(p), 0, 'effects of another chapter are still on');
@@ -171,11 +299,73 @@ const checks = {
     await p.keyboard.press('Enter');
     await p.waitForTimeout(500);
     assert.equal(await p.evaluate(() => document.activeElement.tagName), 'H3', 'focus moves to the opened card');
+
+    // the keyboard way from a chapter to the car, its view buttons and back, without a jump of the page,
+    // which can only happen in a window so narrow that the car stands above the text
+    await p.setViewportSize({ width: 1000, height: 760 });
+    const focused = () => p.evaluate(() => [document.activeElement.id || document.activeElement.className, scrollY]);
     const turn = () => p.evaluate(async () => (await import('/js/stage.js')).cam.drag.az);
-    await p.focus('#gl');
+    await p.focus('#workshop .skip');
+    const [, y] = await focused();
+    await p.keyboard.press('Enter');
+    assert.deepEqual(await focused(), ['gl', y]);
     const before = await turn();
     await p.keyboard.press('ArrowRight');
     assert.notEqual(await turn(), before, 'arrow keys turn the car');
+    const stops = [];
+    for (let i = 0; i < 12 && !stops.includes('skip'); i++) {
+      await p.keyboard.press('Tab');
+      stops.push((await focused())[0]);
+    }
+    assert(stops.includes('view-below'), 'the view buttons are out of reach: ' + stops);
+    assert.deepEqual(await focused(), ['skip', y], 'the last Tab leads back to the chapter');
+    await p.setViewportSize({ width: 1280, height: 800 });
+
+    // back to the list means back to the same row
+    await p.click('#t-parts');
+    const row = p.locator('#shopBody .list button >> nth=70');
+    await row.scrollIntoViewIfNeeded();
+    const place = () => p.evaluate(() => document.querySelector('#shopBody .list').scrollTop);
+    const [top, name] = [await place(), await row.locator('b').textContent()];
+    await row.click();
+    await p.click('.card .back');
+    assert.equal(await place(), top);
+    assert.equal(await p.evaluate(() => document.activeElement.querySelector('b')?.textContent), name);
+
+    // a part of the other version can be looked at without changing what the visitor chose
+    await p.selectOption('#sys', 'hev');
+    const isg = () => p.evaluate(async () => (await import('/js/stage.js')).part.isg.visible);
+    assert(await isg(), 'the hybrid parts are missing');
+    await p.fill('#q', '24-volt battery');
+    await p.click('#shopBody .list button');
+    assert((await p.textContent('.card')).includes('Only the HEV has this part.'));
+    assert(await p.isChecked('#v-sport'));
+    assert.equal(await p.textContent('#price'), '₱1,532,400');
+
+    // everything else that can be pressed: a control that throws fails the check through p.errors
+    for (const id of ['t-codes', 't-lights', 't-howto', 't-specs', 't-known', 'view-below', 'view-hood', 't-service'])
+      await p.click('#' + id);
+    const due = () => p.textContent('#shopBody .flat >> nth=0');
+    assert(!(await due()).includes('Spark plugs'), 'not due at 10,000 km');
+    await p.fill('#km', '120');
+    assert((await due()).includes('Spark plugs'), 'replaced at 120,000 km');
+    await p.click('#t-specs');
+    const fuses = FUSES.reduce((n, [, , list]) => n + list.length, 0);
+    assert.equal(await p.locator('#shopBody .specs tr:has(td + td)').count(), fuses, 'every fuse has its row');
+    for (const button of await p.locator('#adas button, #cab button').all()) await button.click();
+    await p.click('label:has(#b-fb)');
+    assert((await p.textContent('#priceNote')).includes('fastback'));
+
+    const [stated, drawn] = await p.evaluate(async () => {
+      const [THREE, { node }] = await Promise.all([import('three'), import('/js/stage.js')]);
+      return [
+        [...document.querySelectorAll('#sizes tr:nth-child(2) td')].map((td) => +td.textContent.replace(/\D/g, '')),
+        ['sd', 'fb'].map((n) => new THREE.Box3().setFromObject(node[n]).getSize(new THREE.Vector3()).x * 1000),
+      ];
+    });
+    stated.forEach((mm, i) =>
+      assert(Math.abs(mm - drawn[i]) < 20, `the page says ${mm} mm, the model has ${drawn[i]}`),
+    );
 
     const wrong = await p.evaluate(async () => {
       const [shop, stage, D, { CODES }] = await Promise.all(
@@ -196,11 +386,18 @@ const checks = {
         return found;
       };
       const wrong = [];
-      for (const [key, parts] of cards) {
-        shop.open(key);
-        if (/undefined|NaN|\[object/.test(document.querySelector('.card').textContent))
-          wrong.push(key + ': gap in text');
-        if (parts.length && !lit()) wrong.push(key + ': names parts but nothing lights up');
+      document.getElementById('workshop').scrollIntoView();
+      await new Promise((r) => setTimeout(r, 400));
+      for (const version of ['v-sport', 'v-hev']) {
+        document.getElementById(version).click();
+        for (const [key, parts] of cards) {
+          const before = document.querySelector('.card');
+          shop.open(key);
+          const card = document.querySelector('.card');
+          if (card === before) wrong.push(key + ': does not open');
+          if (/undefined|NaN|\[object/.test(card.textContent)) wrong.push(key + ': gap in text');
+          if (parts.length && !lit()) wrong.push(`${key}: names parts but nothing lights up (${version})`);
+        }
       }
       return wrong;
     });
@@ -218,6 +415,17 @@ const checks = {
       if (!(await atRest(p))) moving.push(chapter);
     }
     assert.deepEqual(moving, []);
+
+    // the ends of the split view show one whole car
+    for (const [body, end] of Object.entries({ sd: '0', fb: '100' })) {
+      await p.click(`label:has(#b-${body})`);
+      await p.click('nav a[href="#bodies"]');
+      await p.fill('#seam', end);
+      const split = await picture(p);
+      await p.evaluate(async (b) => (await import('/js/stage.js')).setBody(b), body);
+      assert(split.equals(await picture(p)), `the slider at ${end} does not show a whole car`);
+    }
+
     // what someone starts on purpose still runs, and comes to rest again
     await p.click('nav a[href="#hybrid"]');
     await p.focus('#hold');
@@ -229,40 +437,10 @@ const checks = {
     return p;
   },
 
-  // the model does not load: the workshop, prices and number coding still work
-  async nomodel() {
-    const p = await visit({ missing: 'model' });
-    await p.waitForFunction(() => document.getElementById('loadText').textContent.includes('could not'));
-    await p.click('nav a[href="#workshop"]');
-    await p.waitForTimeout(900);
-    await p.fill('#q', 'P0301');
-    await p.click('#shopBody .list button');
-    assert.equal(await p.textContent('.card h3'), 'Fault code P0301');
-    await p.fill('#q', 'P0420');
-    assert.equal(await p.textContent('#shopBody .list b'), 'P0421', 'an unknown code shows its closest neighbours');
-    await p.click('nav a[href="#philippines"]');
-    await p.waitForTimeout(700);
-    for (const [digits, day] of ['12 Monday', '34 Tuesday', '56 Wednesday', '78 Thursday', '90 Friday'].map((s) =>
-      s.split(' '),
-    ))
-      for (const digit of digits) {
-        await p.selectOption('#digit', digit);
-        assert((await p.textContent('#coding')).includes(day), `a plate ending in ${digit} is coded on ${day}`);
-      }
-    const extra = { soul: 22400, machine: 16800, white: 0, polymetal: 0, blue: 0, black: 0, quartz: 0 };
-    for (const [version, base] of Object.entries({ sport: 1510000, hev: 1890000 }))
-      for (const paint in extra) {
-        await p.evaluate(
-          (ids) => ids.forEach((id) => document.getElementById(id).click()),
-          ['v-' + version, 'p-' + paint],
-        );
-        assert.equal(await p.textContent('#price'), '₱' + (base + extra[paint]).toLocaleString('en-PH'));
-      }
-    p.errors = p.errors.filter((e) => !e.includes('404'));
-    return p;
-  },
+  nomodel: () => withoutCar('model'), // the file does not arrive
+  nowebgl: () => withoutCar('webgl'), // the browser can't draw 3D
 
-  // the CDN is unreachable: the page says so instead of loading forever
+  // three.js does not arrive: the page says so instead of loading forever
   async nolibrary() {
     const p = await visit({ missing: 'library' });
     await p.waitForFunction(() => document.getElementById('loadText').textContent.includes('library could not load'));
@@ -274,26 +452,28 @@ const checks = {
   async restore() {
     const typed = [
       ['flood', '8', '26'],
-      ['engDeg', '0', '300'],
+      ['engDeg', '60', '300'],
       ['p-white', false, true],
       ['v-hev', false, true],
       ['digit', '', '7'],
       ['q', '', 'P0421'],
     ];
     const p = await visit({
-      before: `window.claude = { hot: { snapshot() {}, ready(cb) { cb({ n: 0, _: ${JSON.stringify(typed)} }); } } };`,
+      before: `window.claude = { hot: { snapshot(f) { window.saved = f; }, ready(cb) { cb({ n: 0, _: ${JSON.stringify(typed)} }); } } };`,
     });
     await p.waitForTimeout(1200);
     assert.equal(await p.textContent('#price'), '₱1,890,000');
-    assert.equal(await p.textContent('#floodT'), 'Not passable to any vehicle');
-    assert((await p.textContent('#coding')).includes('Thursday'));
+    assert.equal(await p.textContent('#floodT'), 'Do not drive in');
+    assert.match(await p.textContent('#coding'), /Thursday.*can go out/);
+    assert.equal(await p.inputValue('#engDeg'), '300');
     assert.equal(await p.textContent('#shop [role=status]'), '1 code found');
     assert.equal(await p.evaluate(() => document.querySelector('nav [aria-current]').hash), '#top', 'the scene stays');
     assert.equal(await effectsOn(p), 0);
+    assert.deepEqual(await p.evaluate(() => window.saved()._), typed, 'the next version gets the same values');
     return p;
   },
 
-  // text stands out enough from its background in all seven paint colours (WCAG AA)
+  // text stands out enough from its background in all seven paint colors (WCAG AA)
   async contrast() {
     const p = await visit();
     const weak = await p.evaluate(async () => {

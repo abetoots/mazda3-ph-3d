@@ -1,4 +1,4 @@
-"""18-inch wheel, 215/45 R18 tyre and brakes, built at the origin with the axle along +y (outside = +y)."""
+"""18-inch wheel, 215/45 R18 tire and brakes, built at the origin with the axle along +y (outside = +y)."""
 
 from mk import *
 import mk
@@ -9,7 +9,7 @@ def wheel():
     R = 0.3255
     w = 0.1075
     rr = 0.2286
-    # tyre: slightly barrelled sidewall, rounded shoulder, four grooves
+    # tire: slightly barrelled sidewall, rounded shoulder, four grooves
     pr = [
         (0.222, 0.092),
         (0.232, 0.101),

@@ -86,6 +86,7 @@ export const PAINTS = [
     rough: 0.32,
     flake: 0,
     ghost: '#2a2b2d',
+    seam: '#fff',
     env: ['#777570', '#e9e7e2', 0.95],
     shadow: '#1d1c1a',
     shadowA: 0.8,
@@ -109,7 +110,7 @@ export const CARS = {
     name: 'Sedan',
     len: 4660,
     h: 1445,
-    boot: 454,
+    trunk: 454,
     max: 1142,
     wheel: { sport: ['#cdd0d5', 0.92, 0.24, 'bright silver'], hev: ['#aeb2b8', 0.92, 0.27, 'silver metallic'] },
     kg: { sport: 1356, hev: 1373 },
@@ -118,7 +119,7 @@ export const CARS = {
     name: 'Fastback',
     len: 4460,
     h: 1440,
-    boot: 370,
+    trunk: 370,
     max: 991,
     wheel: { sport: ['#33353a', 0.85, 0.3, 'black metallic'], hev: ['#6a6e74', 0.9, 0.3, 'gray metallic'] },
     kg: { sport: 1348, hev: 1368 },
@@ -150,8 +151,9 @@ pc.height = 206;
 const ptx = new THREE.CanvasTexture(pc);
 ptx.colorSpace = THREE.SRGBColorSpace;
 ptx.anisotropy = 8;
-function plate(txt) {
-  const g = pc.getContext('2d');
+function plate() {
+  const g = pc.getContext('2d'),
+    d = $('digit').value;
   g.fillStyle = '#f3f3ee';
   g.fillRect(0, 0, 512, 206);
   g.strokeStyle = '#1c1d1f';
@@ -161,7 +163,7 @@ function plate(txt) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = '700 118px "Hanken Grotesk",Arial,sans-serif';
-  g.fillText(txt, 256, 112, 460);
+  g.fillText(d ? `··· ···${d}` : 'MAZDA3', 256, 112, 460);
   ptx.needsUpdate = true;
   invalidate();
 }
@@ -190,25 +192,30 @@ S.look.onExt = (seam) =>
   });
 
 // ---------- configurator ----------
+const quick = document.querySelectorAll('[data-paint]'); // the two paints offered next to the lamp
+quick.forEach((b) => (b.onclick = () => $('p-' + b.dataset.paint).click()));
 function config() {
   const c = CARS[st.body],
     t = TRIM[st.trim],
     p = PAINTS[st.paint];
   root.dataset.p = p.id;
+  quick.forEach((b) => b.setAttribute('aria-pressed', b.dataset.paint === p.id));
   $('paintName').textContent = p.name;
   $('price').textContent = peso(t.price + p.add);
   $('priceNote').textContent =
     `${t.name} ${c.name.toLowerCase()} ${peso(t.price)}${p.add ? ` plus ${peso(p.add)} for this paint` : ', no extra charge for this paint'}. Suggested retail price, December 2026. Listings show Visayas and Mindanao units at ₱50,000 more.`;
   $('facts').innerHTML = [
-    ['Engine', '2.0-litre petrol'],
+    ['Engine', '2.0 L gasoline'],
     ['Output', `${t.ps} PS, ${t.nm} Nm`],
     ['0 to 100 km/h', t.s + ' s'],
     ['Weight', c.kg[st.trim].toLocaleString('en-PH') + ' kg'],
-    ['Gearbox', '6-speed automatic'],
+    ['Transmission', '6-speed automatic'],
     ['Wheels', `18-inch, ${c.wheel[st.trim][3]}`],
   ]
     .map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`)
     .join('');
+  coding();
+  chapters.philippines.show();
   if (!ready) return;
   S.setPaint(p);
   S.setTrim(st.body, c.wheel[st.trim]);
@@ -250,7 +257,6 @@ export function layers({
     const p = part[n];
     p.userData.on = typeof mech === 'function' ? !!mech(n) : mech.test(n);
     p.visible = p.userData.on;
-    p.userData.faded = false;
     p.traverse((m) => {
       if (m.isMesh) S.faded(m, false);
     });
@@ -272,17 +278,15 @@ export function fade(keep) {
   for (const n in part) {
     const p = part[n],
       f = p.userData.on && !keep(n);
-    p.userData.faded = f;
     p.traverse((m) => {
       if (m.isMesh) S.faded(m, f);
     });
   }
   invalidate();
 }
-export const HEVONLY = /^(isg|belt_isg|ring_tensioner|battery_24v|dcdc|cable_24v|radar_corner_|sonar_front|camera_360)/,
+const HEVONLY = /^(isg|belt_isg|ring_tensioner|battery_24v|dcdc|cable_24v|radar_corner_|sonar_front|camera_360)/,
   SPORTONLY = /^(alternator|belt_gen|tensioner)$/,
-  WRONG = (n) => (st.trim === 'hev' ? SPORTONLY.test(n) : HEVONLY.test(n)),
-  COVER = /^(under_cover|liner)$/;
+  MISSING = (n, trim) => (trim === 'hev' ? SPORTONLY : HEVONLY).test(n); // parts the given version does not have
 export function shade(on) {
   if (on) {
     S.cabinG.visible = true;
@@ -393,11 +397,10 @@ const chapters = {
           : null,
       );
       $('engPlay').textContent = this.play ? 'Pause engine' : 'Run engine';
-      $('engPlay').setAttribute('aria-pressed', this.play);
     },
     show() {
       const d = this.deg;
-      S.setCrank(d);
+      if (ready) S.setCrank(d);
       $('engDeg').value = d;
       $('engDegV').textContent = Math.round(d);
       const N = ['Power', 'Exhaust', 'Intake', 'Compression'];
@@ -428,7 +431,7 @@ const chapters = {
       S.label([
         { at: [1.727, -0.4, 0.62], text: 'Starter-generator' },
         { at: [0.28, -0.33, 0.3], text: '24 V battery' },
-        { at: [1.9, 0.62, 0.5], text: 'DC-DC converter' },
+        { at: [1.9, 0.62, 0.5], text: '24 to 12 V converter' },
         { at: [1.437, 0.365, 0.88], text: '12 V battery' },
       ]);
       flows().visible = true;
@@ -463,7 +466,7 @@ const chapters = {
         assist: 'Pulling away. The battery feeds the belt motor, which helps the engine.',
         engine: 'Engine only. The motor waits for the next slowdown.',
         regen: 'Slowing down. The motor generates and charges the battery.',
-        brake: 'Last metres. The normal brakes finish the stop.',
+        brake: 'Last meters. The normal brakes finish the stop.',
         stop: 'Stopped. Engine off, the battery runs the lights and audio.',
       };
       if (m !== this.last) {
@@ -502,7 +505,22 @@ const chapters = {
         q = PATH.at(s),
         dk = (PATH.at(s + 0.8).k - PATH.at(s - 0.8).k) / 1.6,
         turn = clamp(dk * 45, -1, 1),
-        lat = q.k * PATH.R;
+        lat = q.k * PATH.R,
+        out = turn < -0.2;
+      const [a, b] =
+        turn > 0.2
+          ? ['Turning in', 'Torque eases off for a moment and load moves to the front tires.']
+          : out
+            ? [
+                'Straightening up',
+                'The outer brakes, lit on the car, rub lightly and help it back into a straight line.',
+              ]
+            : lat > 0.5
+              ? ['Holding the bend', 'Torque comes back and load moves rearward, so the car settles.']
+              : ['Driving straight', 'Nothing to correct. The system waits for steering input.'];
+      $('bendT').textContent = a;
+      $('bendD').textContent = b;
+      if (!ready) return;
       road();
       fx.road.children[0].matrix.copy(q.inv);
       fx.road.children[0].matrixWorldNeedsUpdate = true;
@@ -518,25 +536,11 @@ const chapters = {
         c.scale.setScalar(0.55 + 0.45 * v);
         c.material.opacity = clamp(0.16 + 0.5 * (v - 0.5), 0.1, 0.85);
       });
-      const outer = turn < -0.25;
       ['disc_fr', 'disc_rr'].forEach((n) =>
         part[n].traverse((m) => {
-          if (m.isMesh) m.material = outer ? S.hot : m.userData.mat;
+          if (m.isMesh) m.material = out ? S.hot : m.userData.mat;
         }),
       );
-      const [a, b] =
-        turn > 0.2
-          ? ['Turning in', 'Torque eases off for a moment and load moves to the front tyres.']
-          : turn < -0.2
-            ? [
-                'Straightening up',
-                'The outer brakes, lit on the car, rub lightly and help it back into a straight line.',
-              ]
-            : lat > 0.5
-              ? ['Holding the bend', 'Torque comes back and load moves rearward, so the car settles.']
-              : ['Driving straight', 'Nothing to correct. The system waits for steering input.'];
-      $('bendT').textContent = a;
-      $('bendD').textContent = b;
       invalidate();
     },
   },
@@ -545,14 +549,18 @@ const chapters = {
       this.pick(this.i ?? 0);
     },
     off() {
-      S.torch.intensity = 0;
+      S.flashlight.intensity = 0;
       fxOff();
       clearActors();
     },
     pick(i) {
       this.i = i;
       const f = ADAS[i];
-      S.torch.intensity = f.layers ? 0.9 : 0;
+      $('adasT').textContent = f.n;
+      $('adasD').textContent = `${f.h ? 'HEV only.' : 'Sport and HEV.'} ${f.d}`;
+      [...$('adas').children].forEach((b, j) => b.setAttribute('aria-pressed', j === i));
+      if (!ready) return;
+      S.flashlight.intensity = f.layers ? 0.9 : 0;
       fxOff();
       layers({ mech: (n) => RUN.test(n) || (f.parts && f.parts.test(n)), ...(f.layers || {}) });
       S.view(f.view);
@@ -560,9 +568,6 @@ const chapters = {
       cones(f.cones);
       for (const [k, x, y, a] of f.actors || []) actor(k, x, y, a);
       if (f.lane) lanes().visible = true;
-      $('adasT').textContent = f.n;
-      $('adasD').textContent = `${f.d} ${f.h ? 'HEV only.' : 'Sport and HEV.'}`;
-      [...$('adas').children].forEach((b, j) => b.setAttribute('aria-pressed', j === i));
       setTick(
         S.calm
           ? null
@@ -574,25 +579,26 @@ const chapters = {
   },
   cabin: {
     on() {
-      S.torch.intensity = 0.9;
+      S.flashlight.intensity = 0.9;
       this.pick(this.i ?? 0);
     },
     off() {
-      S.torch.intensity = 0;
+      S.flashlight.intensity = 0;
       S.label();
       $('hint').textContent = HINT;
     },
     pick(i) {
       this.i = i;
       const c = CAB[i];
+      $('cabT').textContent = c.n;
+      $('cabD').textContent = c.d;
+      [...$('cab').children].forEach((b, j) => b.setAttribute('aria-pressed', j === i));
+      if (!ready) return;
       layers(c.layers);
       for (const n of c.show || []) node[n].visible = true;
       S.view(c.view);
       S.label(c.labels);
       $('hint').textContent = c.view.eye ? 'Drag to look around' : HINT;
-      $('cabT').textContent = c.n;
-      $('cabD').textContent = c.d;
-      [...$('cab').children].forEach((b, j) => b.setAttribute('aria-pressed', j === i));
     },
   },
   philippines: {
@@ -619,7 +625,7 @@ const chapters = {
       const inch = +$('flood').value,
         m = inch * 0.0254,
         from = this.level,
-        here = current === 'philippines';
+        here = ready && current === 'philippines';
       $('floodV').textContent = inch;
       S.stop(this.a);
       if (here)
@@ -631,28 +637,31 @@ const chapters = {
         });
       const G =
         inch < 1
-          ? ['Dry road', 'The Mazda3 clears 13.5 cm, or 5.3 inches, at its lowest point.']
-          : inch < 13
+          ? ['Dry road', 'The Mazda3 clears 5.3 inches (13.5 cm) at its lowest point.']
+          : inch < 6
             ? [
-                'Passable to all vehicles',
-                inch >= 5.3
-                  ? `The MMDA counts gutter-deep (8 in) and half-knee-deep (10 in) water as passable to all. At ${inch} inches it is already ${Math.round(inch * 2.54 - 13.5)} cm above the lowest point of this car, and a bow wave adds more. Go slowly or wait.`
-                  : 'Below the lowest point of the car, but a passing jeepney can push a wave well above it.',
+                'Go slowly',
+                'The water is below the lowest point of the car, but a passing jeepney can push a wave well above it.',
               ]
-            : inch < 26
+            : inch < 13
               ? [
-                  'Not passable to light vehicles',
-                  'From half-tire depth (13 in) up to knee depth (19 in) the MMDA tells light vehicles to stay out. That includes this car.',
+                  'Better wait',
+                  `The MMDA counts water this deep as passable to all vehicles. But it already stands ${(inch - 5.3).toFixed(1)} inches above the lowest point of this car, and a bow wave adds more.`,
                 ]
-              : [
-                  'Not passable to any vehicle',
-                  'From tire depth (26 in) up nothing should drive through. If the car stands in water like this, do not start it. Have it towed.',
-                ];
+              : inch < 26
+                ? [
+                    'Do not drive in',
+                    'From half-tire depth (13 inches) the MMDA tells light vehicles to stay out. That includes this car.',
+                  ]
+                : [
+                    'Do not drive in',
+                    'From tire depth (26 inches) nothing should drive through. If the car stands in water like this, do not start it. Have it towed.',
+                  ];
       $('floodT').textContent = G[0];
       $('floodD').textContent =
         G[1] +
         (st.trim === 'hev' && inch >= 6
-          ? ' On the HEV, the 24-volt battery under the front passenger’s floor sits only about 14 to 30 cm above the road, and Mazda warns against getting it wet.'
+          ? ' On the HEV, the 24-volt battery under the front passenger’s floor sits only about 6 to 12 inches above the road, and Mazda warns against getting it wet.'
           : '');
       const now = GAUGE.findLastIndex((q) => q[0] <= inch);
       if (here)
@@ -665,9 +674,6 @@ const chapters = {
             cls: inch >= i ? '' : 'soft',
           })),
         );
-    },
-    config() {
-      this.show();
     },
   },
   choose: {
@@ -690,7 +696,7 @@ const chapters = {
         { at: [2.0, -0.69, 0.54], text: 'Front corner radar', dy: 46 },
         { at: [2.25, 0, 0.52], text: 'Front camera and sensors', dy: 96 },
         { at: [0.47, 0.93, 0.98], text: 'Mirror cameras' },
-        { at: [1.9, 0.62, 0.5], text: 'DC-DC converter' },
+        { at: [1.9, 0.62, 0.5], text: '24 to 12 V converter' },
       ]);
     },
     off() {
@@ -889,6 +895,10 @@ function road() {
 // ---------- safety ----------
 function cones(list) {
   const g = FX('cones', () => new THREE.Group());
+  for (const c of g.children) {
+    c.geometry.dispose();
+    c.material.dispose();
+  }
   g.clear();
   g.visible = true;
   for (const [x, y, z, yaw, half, R, drop = 0] of list) {
@@ -976,7 +986,7 @@ const back = { az: 205, el: 30, t: [-2.2, -0.2, 0.3], w: 9.4, h: 7.4, fov: 28 },
 const ADAS = [
   {
     n: 'Smart Brake Support',
-    d: 'Warns, then brakes if you are about to hit what is ahead. On the HEV it also reads motorcycles, oncoming cars and traffic crossing your turn.',
+    d: 'Warns, then brakes if you are about to hit what is ahead. On the HEV it also reads motorcycles, oncoming cars and traffic crossing your turn. Reports differ on whether the 2027 Sport does too.',
     cones: [
       [2.24, 0, 0.55, 0, 9, 11, 0.2],
       [0.42, 0, 1.24, 0, 24, 10, 0.9],
@@ -999,7 +1009,7 @@ const ADAS = [
   },
   {
     n: 'Lane Departure Warning and Lane Keep Assist',
-    d: 'Reads the painted lines and nudges the steering if you drift out without signalling. No paint, no help.',
+    d: 'Reads the painted lines and nudges the steering if you drift out without signaling. No paint, no help.',
     cones: [[0.42, 0, 1.24, 0, 26, 12, 1.2]],
     lane: 1,
     parts: /^camera_front$/,
@@ -1033,7 +1043,7 @@ const ADAS = [
   {
     n: 'Front Cross Traffic',
     h: 1,
-    d: 'Two extra radars behind the front corners watch crossing traffic at blind junctions.',
+    d: 'Two extra radars behind the front corners watch crossing traffic at blind intersections.',
     cones: [
       [2.05, 0.68, 0.55, 48, 40, 7.5, 0.1],
       [2.05, -0.68, 0.55, -48, 40, 7.5, 0.1],
@@ -1062,7 +1072,7 @@ const ADAS = [
   {
     n: 'Driver Monitoring',
     h: 1,
-    d: 'A small camera by the centre screen checks that your eyes are open and on the road. Both versions also have Driver Attention Alert, which suggests a break from how you steer.',
+    d: 'A small camera by the center screen checks that your eyes are open and on the road. Both versions also have Driver Attention Alert, which suggests a break from how you steer.',
     cones: [[0.78, 0.06, 1.02, 157, 13, 1.15, -0.02]],
     layers: { ext: 0, top: false },
     view: { az: 28, el: 26, t: [0.1, 0.1, 0.8], w: 1.9, h: 1.2, fov: 26 },
@@ -1079,7 +1089,7 @@ $('adas').onclick = (e) => {
 
 // ---------- cabin ----------
 const SPK = [
-  [0.9, 0, 0.95, 'Centre, 8 cm'],
+  [0.9, 0, 0.95, 'Center, 8 cm'],
   [0.56, 0.74, 0.96, 'Tweeters, 2.5 cm'],
   [0.56, -0.74, 0.96, ''],
   [0.92, 0.66, 0.47, 'Woofers in the front corners'],
@@ -1090,7 +1100,7 @@ const SPK = [
   [-0.54, -0.74, 0.8, ''],
   [-1.39, 0.56, 0.94, 'Rear satellites'],
   [-1.39, -0.56, 0.94, ''],
-  [-1.8, 0, 0.6, 'Subwoofer in the spare wheel'],
+  [-1.8, 0, 0.6, 'Subwoofer in the spare tire'],
 ];
 const CAB = [
   {
@@ -1294,30 +1304,29 @@ void main(){ vec3 V=normalize(cameraPosition-w); vec2 p=w.xz; float h=n(p*1.6)+.
     return m;
   });
 }
-$('digit').onchange = (e) => {
-  const d = e.target.value;
-  if (!d) {
-    $('coding').textContent = 'Pick the last digit to see the Metro Manila coding day. The plate on the car follows.';
-    plate('MAZDA3');
-    return;
-  }
-  const day = [
-    'Friday',
-    'Monday',
-    'Monday',
-    'Tuesday',
-    'Tuesday',
-    'Wednesday',
-    'Wednesday',
-    'Thursday',
-    'Thursday',
-    'Friday',
-  ][+d];
-  $('coding').textContent =
-    st.trim === 'hev'
+function coding() {
+  const d = $('digit').value,
+    day = [
+      'Friday',
+      'Monday',
+      'Monday',
+      'Tuesday',
+      'Tuesday',
+      'Wednesday',
+      'Wednesday',
+      'Thursday',
+      'Thursday',
+      'Friday',
+    ][+d];
+  $('coding').textContent = !d
+    ? 'Pick the last digit to see the Metro Manila coding day. The plate on the car follows.'
+    : st.trim === 'hev'
       ? `A plate ending in ${d} would be coded on ${day}, but hybrids are exempt, so the HEV can go out.`
-      : `Ends in ${d}: coded on ${day}, 7 to 10 AM and 5 to 8 PM, except holidays.`;
-  plate(`··· ···${d}`);
+      : `Ends in ${d}: the Sport is coded on ${day}, 7 to 10 AM and 5 to 8 PM, except holidays. The HEV is exempt.`;
+}
+$('digit').onchange = () => {
+  coding();
+  plate();
 };
 
 // ---------- static lists ----------
@@ -1326,7 +1335,7 @@ $('sizes').innerHTML =
   [
     ['Length', 'len', 'mm'],
     ['Height', 'h', 'mm'],
-    ['Boot', 'boot', 'L'],
+    ['Trunk', 'trunk', 'L'],
     ['Most cargo', 'max', 'L'],
   ]
     .map(
@@ -1338,7 +1347,7 @@ $('sizes').innerHTML =
     .join('');
 $('plus').innerHTML = [
   ['Belt motor and 24-volt battery', '9 PS and 13 Nm more, smoother stop-start, 17 to 20 kg heavier'],
-  ['No number coding', 'Recognised as a hybrid under the electric vehicle law'],
+  ['No number coding', 'Recognized as a hybrid under the electric vehicle law'],
   ['360° cameras and front parking sensors', 'The Sport has a rear camera and rear sensors'],
   [
     'More traffic help',
@@ -1352,7 +1361,7 @@ $('srcList').innerHTML = SOURCES.map(([t, u]) => `<li><a href="${u}" rel="noopen
 
 // ---------- inputs ----------
 $('lamp').oninput = (e) => current === 'light' && lamp(+e.target.value / 100);
-$('seam').oninput = (e) => current === 'bodies' && S.setSplit(+e.target.value / 100);
+$('seam').oninput = (e) => ready && current === 'bodies' && S.setSplit(+e.target.value / 100);
 $('bend').oninput = () => current === 'cornering' && chapters.cornering.show();
 $('flood').oninput = () => chapters.philippines.show();
 $('engRpm').oninput = (e) => {
@@ -1388,7 +1397,7 @@ for (const n of ['input', 'click'])
   );
 const secs = [...document.querySelectorAll('.flow section')],
   links = [...document.querySelectorAll('nav a')],
-  narrow = matchMedia('(max-width:1000px)');
+  narrow = matchMedia('(max-width: 1000px) and (min-height: 481px), (max-width: 600px)'); // car above the text, as in style.css
 let next = 'top',
   goT;
 const mark = (id) =>
@@ -1396,10 +1405,8 @@ const mark = (id) =>
     const on = a.hash === '#' + id;
     if (on) {
       a.setAttribute('aria-current', 'true');
-      if (narrow.matches) {
-        const n = a.parentNode;
-        n.scrollTo({ left: a.offsetLeft - n.clientWidth / 2 + a.offsetWidth / 2 });
-      }
+      const n = a.parentNode;
+      n.scrollTo({ left: a.offsetLeft - n.clientWidth / 2 + a.offsetWidth / 2 });
     } else a.removeAttribute('aria-current');
   });
 function go(id) {
@@ -1420,8 +1427,12 @@ function go(id) {
     ready = 2;
   }
 }
+// height hidden by the menu and, in narrow windows, by the car above the text, from style.css
+const cover = () =>
+  parseFloat(getComputedStyle(root).scrollPaddingTop) + parseFloat(getComputedStyle($('shop')).scrollMarginTop);
 function at() {
-  const line = narrow.matches ? innerHeight * 0.46 + 56 + (innerHeight * 0.54 - 56) * 0.4 : innerHeight * 0.5;
+  const c = cover(),
+    line = narrow.matches ? c + (innerHeight - c) * 0.4 : innerHeight * 0.5;
   let best = secs[0];
   for (const s of secs) if (s.getBoundingClientRect().top <= line) best = s;
   return best.id;
@@ -1459,17 +1470,33 @@ addEventListener('resize', () => {
   frameArea();
 });
 
+// ---------- keyboard way from a chapter to the car and back ----------
+// The car comes before all chapters, so a plain Tab out of it would scroll back to the first one.
+function skips() {
+  for (const s of secs) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'skip';
+    b.textContent = 'Go to the 3D view';
+    b.onclick = () => S.canvas.focus();
+    s.firstElementChild.prepend(b);
+  }
+  S.stageEl.addEventListener('keydown', (e) => {
+    const last = [...S.stageEl.querySelectorAll('canvas,button')].filter((q) => q.offsetParent).at(-1);
+    if (e.key !== 'Escape' && (e.key !== 'Tab' || e.shiftKey || e.target !== last)) return;
+    e.preventDefault();
+    $(current).querySelector('.skip').focus();
+  });
+}
+
 // ---------- workshop ----------
-const setTrim = (t) => {
-  st.trim = t;
-  $('v-' + t).checked = true;
-  config();
-};
-shop.init({ layers, fade, shade, st, setTrim, ready: () => !!ready, WRONG, HEVONLY, SPORTONLY });
+shop.init({ layers, fade, shade, st, ready: () => !!ready, MISSING, cover });
 
 // ---------- start ----------
 export { chapters, config, go, screens };
 config();
+chapters.safety.pick(0);
+chapters.cabin.pick(0);
 frameArea();
 const MB = 1048576,
   total = 3.13; // shortcut: rough size for the bar, the server sends no length; update when the model grows a lot
@@ -1484,8 +1511,9 @@ S.load((n) => {
     ready = 1;
     $('load').remove();
     shop.link();
+    skips();
     addPlates();
-    plate('MAZDA3');
+    plate();
     screens();
     lamp(0.42);
     S.look.scan = S.calm ? 1 : 0;
@@ -1498,6 +1526,6 @@ S.load((n) => {
   })
   .catch((e) => {
     console.error(e);
-    $('loadText').textContent = 'The 3D car could not load here. The text, prices and workshop lists below still work.';
-    $('loadBar').parentNode.remove();
+    $('loadText').textContent = 'The 3D car could not load here. The text, prices and workshop lists still work.';
+    for (const e of [$('loadBar').parentNode, $('hint').parentNode, S.canvas]) e.remove(); // nothing to wait for or turn
   });

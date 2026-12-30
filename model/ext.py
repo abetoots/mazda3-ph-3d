@@ -5,7 +5,7 @@ from body_def import *
 import mk
 from mk import *
 
-SY = lambda P: np.r_[P, (P * [1, -1, 1])[::-1]]  # half outline (centre to centre) -> full
+SY = lambda P: np.r_[P, (P * [1, -1, 1])[::-1]]  # half outline (center to center) -> full
 
 
 def onto(b, m, pts, **k):  # measured 3D points pushed onto the surface
@@ -418,7 +418,7 @@ def nose(b, F, kind):
         "lip_front",
         "trim",
         lip - b.grad(lip) * [1, 1, 0] * 0.02,
-        [(-0.03, 0.006), (0.012, 0.004), (0.016, -0.006), (0.008, -0.022), (-0.05, -0.030)] if 1 else 0,
+        [(-0.03, 0.006), (0.012, 0.004), (0.016, -0.006), (0.008, -0.022), (-0.05, -0.030)],
         up=(0, 0, 1),
         ang=30,
     )

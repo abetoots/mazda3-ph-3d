@@ -151,7 +151,7 @@ def internals():
             40,
             ang=20,
         )
-    # valves: origin at the seat face centre, stem up
+    # valves: origin at the seat face center, stem up
     for nm, R in (("valve_in", 0.0168), ("valve_ex", 0.0142)):
         lathe(
             nm,
@@ -227,14 +227,7 @@ def block():
         )
         for s in (-1, 1):
             g = Pg(np.r_[[[XE, zc]], q[1:-1], [[XE, zb + 0.004]]]).buffer(0).difference(Point(XE, ZE).buffer(0.0255))
-            (
-                orient(
-                    extrude("block_rear", "alu", g, -0.0004, 0.0004, "y", (0, c + s * 0.0317, 0), hd=0.03, ang=20),
-                    d=V3(0, -s, 0),
-                )
-                if False
-                else extrude("block_rear", "alu", g, -0.0004, 0.0004, "y", (0, c + s * 0.0319, 0), hd=0.03, ang=20)
-            )
+            extrude("block_rear", "alu", g, -0.0004, 0.0004, "y", (0, c + s * 0.0319, 0), hd=0.03, ang=20)
     pr = [
         (XE, DECK),
         (XE - 0.088, DECK),
@@ -492,7 +485,7 @@ def head():
         B("fuel_rail", "steel", (r[0] - 0.004, c, r[2] - 0.002), (0.022, 0.022, 0.022), 0.003)
     C("sens_fuelpress", "brass", (r[0], Y0 + 0.002, r[2]), "y", 0.0095, 0.022, 6)
     C("sens_fuelpress", "plastic", (r[0], Y0 - 0.022, r[2]), "y", 0.0090, 0.030, 16)
-    # high-pressure pump on the exhaust cam, gearbox end, and its steel pipe to the rail
+    # high-pressure pump on the exhaust cam, transmission end, and its steel pipe to the rail
     hp = (XE - 0.044, 0.006, 0.795)
     C("hp_pump", "steel", hp, "z", 0.0235, 0.044, 24, 0.004)
     C("hp_pump", "alu", (hp[0], hp[1], hp[2] - 0.034), "z", 0.018, 0.030, 20)
@@ -845,7 +838,7 @@ def intake():
     B("intake_manifold", "plastic", (PX, -0.182, DECK - 0.078), (0.086, 0.405, 0.084), 0.026, 3)
     for y in np.linspace(-0.36, -0.0, 7):
         B("intake_manifold", "plastic", (PX, y, DECK - 0.078), (0.092, 0.0045, 0.090), 0.024, 2)
-    # throttle on the gearbox end, motor housing below; manifold pressure sensor on the plenum
+    # throttle on the transmission end, motor housing below; manifold pressure sensor on the plenum
     tz = DECK - 0.074
     C("throttle", "alu", (PX, 0.052, tz), "y", 0.0385, 0.050, 32, 0.004)
     C("throttle", "alu", (PX, 0.030, tz), "y", 0.044, 0.010, 32)
@@ -1024,7 +1017,7 @@ def cooling():
     B("washer_tank", "tank", (1.905, -0.640, 0.430), (0.200, 0.130, 0.210), 0.040, 3)
     C("washer_tank", "blue", (1.905, -0.600, 0.812), "z", 0.030, 0.016, 26, 0.004)
     C("washer_pump", "plastic", (1.82, -0.600, 0.350), "z", 0.016, 0.055, 16)
-    # hoses, control valve (Mazda's electronic thermostat) on the gearbox end of the head
+    # hoses, control valve (Mazda's electronic thermostat) on the transmission end of the head
     v = (1.592, 0.038, 0.688)
     B("coolant_valve", "alu", v, (0.090, 0.070, 0.080), 0.014, 2)
     C("coolant_valve", "plastic", (v[0] - 0.018, v[1] + 0.046, v[2] + 0.010), "y", 0.0290, 0.036, 24, 0.005)
@@ -1582,7 +1575,6 @@ def cover():
     ar = x2(Q[tr[:, 1]] - Q[tr[:, 0]], Q[tr[:, 2]] - Q[tr[:, 0]])
     tr = tr[abs(ar) > 1e-9]
     V = np.c_[Q, Z]
-    orient(add("engine_cover", "covermat", V, tr, ang=50), d=V3(0, 0, 1)) if False else None
     fn = np.cross(V[tr[:, 1]] - V[tr[:, 0]], V[tr[:, 2]] - V[tr[:, 0]])
     tr[fn[:, 2] < 0] = tr[fn[:, 2] < 0][:, ::-1]
     add("engine_cover", "covermat", V, tr, ang=50)
@@ -1654,7 +1646,7 @@ if __name__ == "__main__":
         z = THROW * np.cos(a)
         pz = z + np.sqrt(ROD**2 - x * x)
         put("piston", I, V3(XE, c, ZE + pz))
-        put("rod", R(-np.arcsin(-x / ROD)) if False else R(np.arcsin(-x / ROD)), V3(XE, c, ZE + pz))
+        put("rod", R(np.arcsin(-x / ROD)), V3(XE, c, ZE + pz))
         for s, nm in ((1, "valve_in"), (-1, "valve_ex")):
             for o in (-0.0185, 0.0185):
                 put(nm, R(np.radians(s * TI)), V3(XE + s * 0.019, c + o, DECK + 0.0095))

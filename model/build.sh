@@ -1,6 +1,6 @@
 #!/bin/bash
 # Rebuilds the 3D model from the scripts, then writes car.txt and the two ground shadows for the page.
-# Usage: model/build.sh, or PYTHON=path/to/python model/build.sh. Takes about 2 minutes on 4 cores.
+# Usage: model/build.sh, or PYTHON=/full/path/to/python model/build.sh. Takes about 2 minutes on 4 cores.
 set -euo pipefail
 cd "$(dirname "$0")"
 PY=${PYTHON:-python3}

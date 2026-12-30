@@ -2,7 +2,7 @@
 import fs from 'fs';
 import zlib from 'zlib';
 import { SYSTEMS, WHO, PARTS, SYMPTOMS, LIGHTS, HOWTO, SERVICE, SPECS, FUSES, KNOWN, SOURCES } from '../js/data.js';
-import { CODES } from '../js/codes.js';
+import { CODES, COMMON } from '../js/codes.js';
 
 // car.txt is a .glb, gzipped, as base64 text. Its first chunk is JSON that names every node.
 const glb = zlib.gunzipSync(Buffer.from(fs.readFileSync(new URL('../car.txt', import.meta.url), 'latin1'), 'base64'));
@@ -12,13 +12,15 @@ const model = nodes.find((n) => n.name === 'mech').children.map((i) => nodes[i].
 const problems = [];
 const need = (ok, text) => ok || !problems.push(text);
 // a row with a missing or extra field is reported and left out, because its other fields are in the wrong places
-const rows = (table, min, max = min) =>
-  table.filter((row) =>
+const rows = (table, min, max = min) => {
+  if (!need(Array.isArray(table), `${JSON.stringify(table)} stands where a list in square brackets belongs`)) return [];
+  return table.filter((row) =>
     need(
       row.length >= min && row.length <= max,
       `${JSON.stringify(row).slice(0, 80)}... has ${row.length} fields instead of ${min === max ? min : `${min} or ${max}`}`,
     ),
   );
+};
 const parts = (where, ids) => ids.forEach((id) => need(!id || PARTS[id], `${where}: there is no part "${id}"`));
 const who = (where, w) => need(WHO[w], `${where}: who must be o, g or d, not ${JSON.stringify(w)}`);
 const urgency = (where, u) =>
@@ -48,9 +50,12 @@ for (const [name, , , u, , , list] of rows(LIGHTS, 7)) {
   urgency(name, u);
   parts(name, list);
 }
-for (const [title, w, , steps] of rows(HOWTO, 5)) {
+const codes = new Set(CODES.flatMap((group) => Object.keys(group.c)));
+const cards = new Set([...SYMPTOMS, ...LIGHTS].map(([title]) => title).concat([...codes]));
+for (const [title, w, , steps, , helps] of rows(HOWTO, 6)) {
   who(title, w);
   for (const [, part] of rows(steps, 1, 2)) parts(title, [part]);
+  for (const other of helps) need(cards.has(other), `${title}: there is no symptom, warning light or code "${other}"`);
 }
 for (const [every, kind, work, part] of rows(SERVICE, 3, 4)) {
   need(every > 0 && ['r', 'i'].includes(kind), `${work}: starts with a visit number, then r or i`);
@@ -64,7 +69,7 @@ for (const [box, part, list] of rows(FUSES, 3)) {
 for (const [title, , , list] of rows(KNOWN, 4)) parts(title, list);
 rows(SOURCES, 2);
 
-const codes = new Set();
+const listed = new Set();
 for (const group of CODES) {
   const first = Object.keys(group.c)[0];
   urgency(first, group.u);
@@ -72,10 +77,12 @@ for (const group of CODES) {
   parts(first, group.p);
   for (const code in group.c) {
     need(/^[PCBU][0-9A-F]{4}$/.test(code), `"${code}" is not a fault code`);
-    need(!codes.has(code), `${code} is listed twice`);
-    codes.add(code);
+    need(!listed.has(code), `${code} is listed twice`);
+    listed.add(code);
   }
 }
+
+for (const code of COMMON) need(codes.has(code), `COMMON offers ${code}, which is not in the list`);
 
 if (problems.length) {
   console.error(problems.join('\n'));

@@ -179,6 +179,7 @@ header {
     sans-serif;
   text-decoration: none;
   white-space: nowrap;
+  padding: 13px 0;
 }
 .scroll {
   overflow-x: auto;
@@ -225,14 +226,14 @@ main {
   overflow: hidden;
   background: radial-gradient(52% 44% at var(--gx, 66%) 60%, var(--glow), transparent 72%);
 }
-/* the scene fades out behind the text column */
+/* the scene fades out before it reaches the text column */
 canvas {
   display: block;
   width: 100%;
   height: 100%;
   touch-action: pan-y;
   cursor: grab;
-  mask-image: linear-gradient(90deg, transparent calc(var(--pr, 36%) - 70px), #000 calc(var(--pr, 36%) + 70px));
+  mask-image: linear-gradient(90deg, transparent var(--pr, 36%), #000 calc(var(--pr, 36%) + 60px));
 }
 canvas:active {
   cursor: grabbing;
@@ -291,6 +292,9 @@ button.tag {
   top: 56%;
   transform: translate(-50%, -50%);
   width: min(280px, 70%);
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--bg);
   text-align: center;
   font-size: 15px;
 }
@@ -351,6 +355,7 @@ section {
   scroll-margin-top: -56px;
 }
 .panel {
+  position: relative;
   pointer-events: auto;
   width: min(430px, 36vw);
 }
@@ -360,6 +365,16 @@ section {
 section:last-child {
   align-items: flex-start;
   min-height: 100svh;
+}
+/* shows only while it has the keyboard focus */
+.skip {
+  position: absolute;
+  z-index: 5;
+  background: var(--ink);
+  color: var(--bg);
+}
+.skip:not(:focus) {
+  clip-path: inset(50%);
 }
 
 fieldset {
@@ -379,7 +394,7 @@ legend b {
 }
 .opts {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: auto auto;
   gap: 14px;
   margin: 18px 0 14px;
 }
@@ -454,7 +469,6 @@ legend b {
   outline-offset: 2px;
 }
 .price {
-  margin: 18px 0 0;
   display: grid;
 }
 .price output {
@@ -536,12 +550,14 @@ input[type='range']::-moz-range-thumb {
 }
 .row {
   display: flex;
+  flex-wrap: wrap;
   gap: 18px;
   align-items: center;
   margin: 8px 0;
 }
-.row .range {
-  flex: 1;
+.row .range,
+.row .read {
+  flex: 1 1 110px;
   margin: 0;
 }
 .big {
@@ -570,7 +586,6 @@ input[type='range']::-moz-range-thumb {
   margin-top: 4px;
 }
 .row .read {
-  margin: 0;
   font-size: 15px;
 }
 .sizes {
@@ -844,18 +859,22 @@ footer p {
   padding: 5px 0;
 }
 
+/* a phone held sideways keeps the car beside the text */
 @media (max-width: 1000px) {
   header {
-    gap: 14px;
     padding: 0 16px;
   }
-  .brand {
-    display: none;
+  .panel,
+  .panel.wide {
+    width: 46vw;
   }
-  nav {
-    margin: 0;
-    width: 100%;
+  .tag {
+    font-size: 13px;
+    padding: 3px 9px;
   }
+}
+/* tablets and upright phones: the car on top, the text scrolls below it (js/show.js uses the same condition) */
+@media (max-width: 1000px) and (min-height: 481px), (max-width: 600px) {
   #stage {
     top: 56px;
     height: 46svh;
@@ -870,13 +889,15 @@ footer p {
   section {
     min-height: 0;
     padding: 30px 16px 46px;
-    scroll-margin-top: 0;
   }
   section:last-child {
     min-height: 70svh;
   }
+  /* on the text, not as scroll-padding on the page: that would scroll it away when a button on the car gets focus */
+  .flow *,
+  #top,
   #workshop {
-    scroll-margin-top: 0;
+    scroll-margin-top: var(--car);
   }
   .panel,
   .panel.wide {
@@ -885,23 +906,29 @@ footer p {
     margin: auto;
   }
   html {
-    scroll-padding-top: calc(46svh + 60px);
+    --car: calc(46svh + 4px);
   }
   #tools {
     right: 12px;
     bottom: 10px;
   }
-  #hint {
-    display: none;
-  }
   canvas {
     mask-image: none;
   }
 }
-@media (max-width: 1000px) {
-  .tag {
-    font-size: 13px;
-    padding: 3px 9px;
+/* tiny windows, such as a page zoomed to 400%: the car scrolls away with the text */
+@media (max-width: 600px) and (max-height: 480px) {
+  html {
+    --car: 0px;
+    scroll-padding-top: 8px;
+  }
+  header {
+    position: static;
+  }
+  #stage {
+    position: relative;
+    top: 0;
+    height: 75svh;
   }
 }
 @media (max-width: 420px) {
@@ -974,22 +1001,36 @@ footer p {
   background: var(--ink);
 }
 @media (max-width: 1240px) {
-  #hint,
+  #stage:has(#views:not([hidden])) #hint {
+    display: none;
+  }
+}
+@media (max-width: 1320px) {
   .brand {
     display: none;
   }
+  /* the last items fade out where the menu goes on */
   nav {
     margin: 0;
+    width: 100%;
+    gap: 0;
+    padding-right: 40px;
+    mask-image: linear-gradient(270deg, transparent, #000 40px);
+  }
+  nav a {
+    padding: 12px 8px;
   }
 }
 @media (max-width: 1000px) {
-  #views {
-    left: 12px;
-    bottom: 10px;
-  }
   #views button {
     padding: 6px 11px;
     font-size: 14px;
+  }
+}
+@media (max-width: 1000px) and (min-height: 481px), (max-width: 600px) {
+  #views {
+    left: 12px;
+    bottom: 10px;
   }
 }
 /* wide screens: the panel fills the window and only its list scrolls */
@@ -1042,7 +1083,10 @@ footer p {
   column-gap: 12px;
 }
 .list button:has(.lamp) .lamp {
-  grid-row: 1/3;
+  grid-row: 1/4;
+}
+.list button .urge {
+  color: var(--ink);
 }
 .lamp {
   display: grid;

@@ -115,7 +115,7 @@ if __name__ == "__main__":
         ix = [(k, i) for k in ks for i in range(len(G[k])) if not G[k][i]["name"].startswith(SKIP)]
         keep = [G[k][i] for k, i in ix]
         occ = [p for k in oc for p in G[k] if p["mat"] not in CLEAR]
-        # short rays find caps and bolts, long rays find open shells such as the tyre
+        # short rays find caps and bolts, long rays find open shells such as the tire
         for j, m in wrong(keep, occ) + (wrong(keep, occ, 0.6) if ks[0][0] == "ext" else []):
             k, i = ix[j]
             q = out.setdefault((k, i), np.zeros(len(m), bool))

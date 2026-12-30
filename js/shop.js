@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import * as S from './stage.js';
 import { part, clamp } from './stage.js';
 import { SYSTEMS, WHO, PARTS, SYMPTOMS, LIGHTS, HOWTO, SERVICE, SPECS, FUSES, KNOWN } from './data.js';
-import { CODES } from './codes.js';
+import { CODES, COMMON } from './codes.js';
 
-let api; // layers, fade, st, setTrim, ready, WRONG, HEVONLY, SPORTONLY: handed over by show.js
+let api; // layers, fade, shade, st, ready, MISSING, cover: handed over by show.js
 const $ = (id) => document.getElementById(id);
 const h = (tag, props, ...kids) => {
   const e = document.createElement(tag);
@@ -30,10 +30,6 @@ const URGE = {
   1: 'Fix it when convenient',
   0: 'Nothing is broken',
 };
-const COMMON =
-  'P0171 P0300 P0301 P0126 P0457 P0524 P0335 P2101 P0087 P0741 P1200 P0A7A P0A9C U3000 C0034 C2005 C200D U0100'.split(
-    ' ',
-  );
 const ICON = {
   brake:
     '<circle cx="12" cy="12" r="6"/><path d="M12 8.6v4.2M12 15.2v.2M4.8 6.2a9.6 9.6 0 0 0 0 11.6M19.2 6.2a9.6 9.6 0 0 1 0 11.6"/>',
@@ -51,7 +47,7 @@ const ICON = {
   gear: '<circle cx="12" cy="12" r="5.6"/><path d="M12 9.2v3.4M12 14.8v.2M12 3.6v2.8M12 17.6v2.8M3.6 12h2.8M17.6 12h2.8M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2"/>',
   airbag:
     '<circle cx="16" cy="9.4" r="4"/><circle cx="7.4" cy="5.4" r="1.8"/><path d="M7.6 9.2L6 16h6.4l2.4 4.6M4.6 9.4v7.4"/>',
-  tyre: '<path d="M7 4C3.4 9 3.4 13 7 17.6h10C20.6 13 20.6 9 17 4M12 7.2v5.2M12 15v.2M8 17.6v2.6M10.7 17.6v2.6M13.3 17.6v2.6M16 17.6v2.6"/>',
+  tire: '<path d="M7 4C3.4 9 3.4 13 7 17.6h10C20.6 13 20.6 9 17 4M12 7.2v5.2M12 15v.2M8 17.6v2.6M10.7 17.6v2.6M13.3 17.6v2.6M16 17.6v2.6"/>',
   key: '<circle cx="7.4" cy="12" r="3.6"/><path d="M11 12h10v3.6M17.4 12v2.6"/>',
   fuel: '<path d="M5 20V5h9v15M3.6 20h11.8M7 8h5v4H7zM14 10.6h2.4v6a1.6 1.6 0 0 0 3.2 0V9.4l-3-3"/>',
   lamp: '<path d="M12.6 5C6.6 5 4 9 4 12s2.6 7 8.6 7zM15.6 7H21M15.6 10.3H21M15.6 13.7H21M15.6 17H21"/>',
@@ -68,6 +64,7 @@ const owner = {},
   nodesOf = {},
   codesOf = {},
   symptomsOf = {},
+  jobsOf = {},
   ITEMS = [],
   byKey = {};
 const add = (tab, id, title, sub, extra, parts, make, o = {}) => {
@@ -81,8 +78,40 @@ const norm = (s) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[’']/g, '');
+// what people type: what this page calls it
+const ALSO = {
+  tyre: 'tire',
+  bonnet: 'hood',
+  boot: 'trunk',
+  windscreen: 'windshield',
+  petrol: 'gasoline',
+  gearbox: 'transmission',
+  silencer: 'muffler',
+  damper: 'shock absorber',
+  rotor: 'disc',
+  handbrake: 'parking brake',
+  indicator: 'turn signal',
+  blinker: 'turn signal',
+  aircon: 'air-con',
+  squeak: 'squeal',
+  'a/c': 'air-con',
+  catalytic: 'catalyst',
+  converter: 'catalyst',
+  o2: 'oxygen',
+  spanner: 'wrench',
+  torch: 'flashlight',
+  kerb: 'curb',
+  wont: 'will not',
+  doesnt: 'does not',
+};
+// tires, leaking and flooded find tire, leak and flood
+const stem = (w) => w.replace(/(?<=.{4})(ing|ed|es|s)$/, '');
+const has = (text, w) => text.includes(w) || Object.keys(ALSO).some((k) => w.startsWith(k) && text.includes(ALSO[k]));
 for (const q of CODES) for (const c in q.c) for (const p of q.p) (codesOf[p] ||= []).push(c);
 SYMPTOMS.forEach((s, i) => s[4].forEach(([p]) => (symptomsOf[p] ||= []).push(i)));
+HOWTO.forEach(([, , , steps, , helps], i) =>
+  new Set([...steps.map((s) => s[1]).filter(Boolean), ...helps]).forEach((k) => (jobsOf[k] ||= []).push(i)),
+);
 const chips = (label, list) =>
   list.length
     ? [
@@ -101,6 +130,11 @@ const partChips = (label, l) =>
     l.map((p) => [PARTS[p][0], 'parts:' + p]),
   );
 const urge = (u) => h('p', { className: 'note u' + u }, URGE[u]);
+const jobs = (...keys) =>
+  chips(
+    'How to',
+    [...new Set(keys.flatMap((k) => jobsOf[k] || []))].map((i) => [HOWTO[i][0], 'howto:' + i]),
+  );
 
 for (const [id, [name, sys, , where, does, signs, check, who, fig]] of Object.entries(PARTS))
   add(
@@ -117,6 +151,7 @@ for (const [id, [name, sys, , where, does, signs, check, who, fig]] of Object.en
       ...para('What to check', check),
       ...para('Figures', fig),
       h('p', { className: 'who' }, WHO[who] + '.'),
+      ...jobs(id),
       ...chips(
         'Symptoms that can point here',
         (symptomsOf[id] || []).map((i) => [SYMPTOMS[i][0], 'symptoms:' + i]),
@@ -139,6 +174,7 @@ SYMPTOMS.forEach(([t, k, u, first, sus, note], i) =>
     () => [
       urge(u),
       ...para('Do this first', first),
+      ...jobs(t),
       h('h4', {}, 'Suspects, most likely first'),
       h(
         'ol',
@@ -169,6 +205,7 @@ for (const q of CODES)
         h('p', { className: 'lead' }, q.c[c]),
         urge(q.u),
         ...para('Check first', q.a),
+        ...jobs(...Object.keys(q.c)),
         ...partChips('Parts involved', q.p),
         ...chips(
           'Codes in the same group',
@@ -191,15 +228,16 @@ LIGHTS.forEach(([t, c, ic, u, why, act, p], i) =>
     i,
     t,
     why,
-    c + ' ' + act,
+    c + ' warning light ' + act,
     p,
     () => [
       h('div', { className: 'lampRow' }, icon(ic, c), h('p', {}, why)),
       urge(u),
       ...para('What to do', act),
+      ...jobs(t),
       ...partChips('Parts involved', p),
     ],
-    { ic, c },
+    { ic, c, u },
   ),
 );
 HOWTO.forEach(([t, who, need, steps, care], i) =>
@@ -280,13 +318,12 @@ const SIDE = {
 const box = new THREE.Box3(),
   bb = new THREE.Box3(),
   c3 = new THREE.Vector3(),
-  s3 = new THREE.Vector3(),
-  HATCH = /^(under_cover|liner)$/;
+  s3 = new THREE.Vector3();
 let shown = [],
   cyl,
   view = 'xray',
   only = ''; // parts of the open card, its cylinder if it names one, camera preset, system filter
-const centre = (l) => {
+const center = (l) => {
   box.makeEmpty();
   for (const n of l) {
     bb.setFromObject(part[n]);
@@ -297,7 +334,7 @@ const centre = (l) => {
   return [c3.x, -c3.z, c3.y];
 };
 function aim(l, id) {
-  const [x, y, z] = centre(l),
+  const [x, y, z] = center(l),
     r = s3.length() / 2,
     bay = x > 0.95 && x < 2,
     dx = x - (bay ? 1.5 : 0),
@@ -311,12 +348,24 @@ function aim(l, id) {
   if (SIDE[id]) [az, el] = SIDE[id];
   return { az, el, t: [x, y, z], w: clamp(r * 4, 1.15, 4.9), h: clamp(r * 3, 0.8, 2.3), lim: [-70, 88] };
 }
-const base = (o = {}) =>
+// where a label points: the middle of the part, or if nothing is there, its piece nearest to the camera
+function anchor(l, v) {
+  const mid = center(l);
+  if (l.some((n) => bb.setFromObject(part[n]).containsPoint(c3))) return mid;
+  const a = (v.az * Math.PI) / 180,
+    near = ([x, y]) => x * Math.cos(a) + y * Math.sin(a);
+  return l.map((n) => center([n])).reduce((p, q) => (near(q) > near(p) ? q : p));
+}
+const noneOn = (trim, ids) =>
+  ids.length && ids.every((id) => PARTS[id][2].split(' ').every((n) => api.MISSING(n, trim)));
+// parts of the other version show on a car of that version; what the visitor picked stays as it is
+const trimFor = (l) => [api.st.trim, 'sport', 'hev'].find((t) => l.some((n) => !api.MISSING(n, t))) || api.st.trim;
+const base = (o, trim) =>
   api.layers({
     ext: 0,
     cabin: false,
     top: false,
-    mech: (n) => (!api.WRONG(n) && !HATCH.test(n) && !/^muffler/.test(n)) || n === 'muffler_' + api.st.body,
+    mech: (n) => (!api.MISSING(n, trim) && !/^muffler/.test(n)) || n === 'muffler_' + api.st.body,
     ...o,
   });
 export function focus(ids) {
@@ -324,13 +373,8 @@ export function focus(ids) {
   view = 'xray';
   views();
   if (!api.ready() || !on) return;
-  const one = ids.length === 1 && nodesOf[ids[0]];
-  if (one) {
-    if (one.every((n) => api.HEVONLY.test(n)) && api.st.trim !== 'hev') return api.setTrim('hev');
-    if (one.every((n) => api.SPORTONLY.test(n)) && api.st.trim !== 'sport') return api.setTrim('sport');
-  }
-  base();
-  S.torch.intensity = 0.7;
+  base({}, trimFor(ids.flatMap((id) => nodesOf[id])));
+  S.flashlight.intensity = 0.7;
   const list = ids
       .map((id) => [
         id,
@@ -350,36 +394,35 @@ export function focus(ids) {
       if (m.isMesh) m.material = S.hot;
     }),
   );
-  api.shade(/^(cab|elec|susp|trans)$/.test(PARTS[list[0][0]][1]) && centre(all)[0] < 1.05);
+  api.shade(/^(cab|elec|susp|trans)$/.test(PARTS[list[0][0]][1]) && center(all)[0] < 1.05);
   // parts that sit at every wheel: show the driver's side corner up close, the others stay lit
   const corner = ['_fl', '_rl']
-    .map((c) => list.map(([, l]) => l.filter((n) => n.endsWith(c))))
-    .find((q) => q.every((l) => l.length))
-    ?.flat();
+      .map((c) => list.map(([, l]) => l.filter((n) => n.endsWith(c))))
+      .find((q) => q.every((l) => l.length)),
+    v = aim(corner?.flat() || all, ids[0]);
   S.label(
-    list.slice(0, 7).map(([id, l]) => ({
-      at: centre(l.length > 3 ? l.slice(0, 1) : l),
+    list.slice(0, 7).map(([id, l], i) => ({
+      at: anchor(corner?.[i] || l, v),
       text: PARTS[id][0],
       go: ids.length > 1 ? () => open('parts:' + id) : null,
     })),
   );
-  S.view(aim(corner || all, ids[0]));
+  S.view(v);
 }
-const spot = (id, o) => ({ at: centre(nodesOf[id]), text: PARTS[id][0], go: () => open('parts:' + id), ...o });
+const spot = (id, o) => ({
+  at: anchor(nodesOf[id], OVER[view].v),
+  text: PARTS[id][0],
+  go: () => open('parts:' + id),
+  ...o,
+});
 const OVER = {
-  xray: { n: 'X-ray', torch: 0.7, v: { az: 40, el: 20, t: [0, 0, 0.55], w: 5, h: 2.2, lim: [-70, 88] }, l: [] },
+  xray: { n: 'X-ray', flashlight: 0.7, v: { az: 40, el: 20, t: [0, 0, 0.55], w: 5, h: 2.2, lim: [-70, 88] }, l: [] },
   hood: {
-    n: 'Bonnet',
-    full: 'Bonnet open',
-    torch: 0,
+    n: 'Hood',
+    full: 'Hood open',
+    flashlight: 0,
     v: { az: 10, el: 40, t: [1.6, 0, 0.8], w: 1.95, h: 1.25, lim: [2, 80] },
-    o: {
-      ext: 1,
-      hood: 1,
-      cabin: true,
-      top: true,
-      mech: (n) => (!api.WRONG(n) && !/^muffler/.test(n)) || n === 'muffler_' + api.st.body,
-    },
+    o: { ext: 1, hood: 1, cabin: true, top: true },
     l: [
       'dipstick',
       'oil_cap',
@@ -395,7 +438,7 @@ const OVER = {
   below: {
     n: 'Below',
     full: 'From below',
-    torch: 1.8,
+    flashlight: 1.8,
     v: { az: 28, el: -40, t: [0.1, 0, 0.3], w: 4.6, h: 2.6, lim: [-80, 30] },
     l: [
       ['drain_plug', -120, 30],
@@ -412,12 +455,12 @@ const OVER = {
 function overview() {
   if (!api.ready() || !on) return;
   const o = OVER[view],
-    pick = view === 'xray' && only,
+    pick = view === 'xray' && only && Object.keys(part).filter((n) => PARTS[owner[n]]?.[1] === only),
     few = S.stageEl.clientWidth < 600;
-  base(o.o);
+  base(o.o, pick ? trimFor(pick) : api.st.trim);
   api.shade(false);
-  S.torch.intensity = o.torch;
-  if (pick) api.fade((n) => PARTS[owner[n]]?.[1] === only);
+  S.flashlight.intensity = o.flashlight;
+  if (pick) api.fade((n) => pick.includes(n));
   S.label(
     pick
       ? []
@@ -429,12 +472,10 @@ function overview() {
   );
   S.view(
     pick
-      ? {
-          ...aim(
-            Object.keys(part).filter((n) => part[n].userData.on && PARTS[owner[n]]?.[1] === only),
-            '',
-          ),
-        }
+      ? aim(
+          pick.filter((n) => part[n].userData.on),
+          '',
+        )
       : o.v,
   );
 }
@@ -443,6 +484,7 @@ function overview() {
 let tab = 'parts',
   query = '',
   trail = [],
+  from, // where the reader left the list: page scroll, list scroll, key of the row
   on = false,
   body,
   tabsEl,
@@ -456,19 +498,20 @@ const row = (it) =>
     {},
     h(
       'button',
-      { type: 'button', onclick: () => open(it.tab + ':' + it.id) },
+      { type: 'button', 'data-key': it.tab + ':' + it.id, onclick: () => open(it.tab + ':' + it.id) },
       it.ic ? icon(it.ic, it.c) : null,
       h('b', {}, it.title),
       h('span', {}, it.sub),
+      it.ic ? h('span', { className: 'urge' }, URGE[it.u]) : null,
     ),
   );
 const list = (l, label) => h('ul', { className: 'list', 'aria-label': label, tabIndex: 0 }, l.map(row));
 function search() {
   const code = query
       .replace(/[\s-]/g, '')
-      .match(/^([pcbu][0-9a-f]{4})/i)?.[1]
+      .match(/^([pcbu][0-3][0-9a-f]{3})/i)?.[1]
       .toUpperCase(),
-    words = norm(query).split(/\s+/).filter(Boolean);
+    words = norm(query).split(/\s+/).filter(Boolean).map(stem);
   if (code) {
     const it = byKey['codes:' + code],
       near = ITEMS.filter((i) => i.tab === 'codes' && i.id.startsWith(code.slice(0, 4)));
@@ -479,14 +522,14 @@ function search() {
           h(
             'p',
             {},
-            `${code} is not in the list for this generation with the 2.0-litre engine. ${near.length ? 'These come closest:' : 'Check for a typo, then look at what the scanner itself says.'}`,
+            `${code} is not in the list for this generation with the 2.0-liter engine. ${near.length ? 'These come closest:' : 'Check for a typo, then look at what the scanner itself says.'}`,
           ),
           ...(near.length ? [list(near, 'Closest codes')] : []),
         ];
   }
   const score = (it) =>
-      words.every((w) => it.find.includes(w))
-        ? words.filter((w) => norm(it.title).includes(w)).length * 2 + (it.tab === 'symptoms')
+      words.every((w) => has(it.find, w))
+        ? words.filter((w) => has(norm(it.title), w)).length * 2 + (it.tab === 'symptoms')
         : -1,
     hits = ITEMS.map((it) => [score(it), it])
       .filter((q) => q[0] >= 0)
@@ -526,7 +569,6 @@ const RENDER = {
     ),
   ],
   lights: () => [
-    h('p', {}, 'Red means stop or act now. Amber means have it checked soon.'),
     list(
       ITEMS.filter((i) => i.tab === 'lights'),
       'Warning lights',
@@ -549,7 +591,7 @@ const RENDER = {
     const note = h(
         'p',
         { className: 'small' },
-        'Philippine schedule from Mazda’s manual: every 10,000 km or 6 months, whichever comes first. Mazda suggests about half that distance if you mostly crawl in traffic, idle a lot, or drive in dust or extreme heat. Rotate the tyres every 10,000 km. A dealer also runs a computer self-test at each visit.',
+        'Philippine schedule from Mazda’s manual: every 10,000 km or 6 months, whichever comes first. Mazda suggests about half that distance if you mostly crawl in traffic, idle a lot, or drive in dust or extreme heat. Rotate the tires every 10,000 km. A dealer also runs a computer self-test at each visit.',
       ),
       out = h('div', { className: 'list', tabIndex: 0, role: 'region', 'aria-label': 'Work due at this service' }),
       draw = () => {
@@ -569,7 +611,11 @@ const RENDER = {
                       'li',
                       {},
                       s[3]
-                        ? h('button', { type: 'button', onclick: () => open('parts:' + s[3]) }, s[2])
+                        ? h(
+                            'button',
+                            { type: 'button', 'data-key': 'parts:' + s[3], onclick: () => open('parts:' + s[3]) },
+                            s[2],
+                          )
                         : h('p', {}, s[2]),
                     ),
                   ),
@@ -594,7 +640,7 @@ const RENDER = {
       },
     });
     r.value = km;
-    queueMicrotask(draw);
+    draw();
     return [h('label', { className: 'range', htmlFor: 'km' }, h('span', {}, 'Service at ', lbl, ' km'), r), out];
   },
   specs: () => [
@@ -652,9 +698,11 @@ function render() {
 export function open(key, back) {
   const it = byKey[key];
   if (!it) return;
-  if (!back) trail.push(key);
-  const prev = trail.length > 1 ? byKey[trail[trail.length - 2]] : null,
-    t = h('h3', { tabIndex: -1 }, it.tab === 'codes' ? 'Fault code ' + it.title : it.title);
+  if (!trail.length) from = [scrollY, body.querySelector('.list')?.scrollTop, key];
+  if (!back && trail.at(-1) !== key) trail.push(key);
+  const prev = byKey[trail.at(-2)],
+    t = h('h3', { tabIndex: -1 }, it.tab === 'codes' ? 'Fault code ' + it.title : it.title),
+    lone = noneOn('sport', it.parts) ? 'HEV' : noneOn('hev', it.parts) ? 'Sport' : '';
   body.replaceChildren(
     h(
       'div',
@@ -666,14 +714,21 @@ export function open(key, back) {
           className: 'back',
           onclick: () => {
             trail.pop();
-            prev
-              ? open(trail[trail.length - 1], true)
-              : (render(), body.querySelector('button')?.focus({ preventScroll: true }));
+            if (prev) return open(trail.at(-1), true);
+            render();
+            const [y, top, key] = from,
+              l = body.querySelector('.list');
+            if (l) l.scrollTop = top;
+            (body.querySelector(`[data-key="${key}"]`) || body.querySelector('button'))?.focus({ preventScroll: true });
+            scrollTo({ top: y, behavior: 'instant' });
           },
         },
         prev ? 'Back to ' + (prev.title.length > 26 ? 'the last page' : prev.title) : 'Back to the list',
       ),
       t,
+      lone
+        ? h('p', { className: 'who' }, `Only the ${lone} has ${it.parts.length > 1 ? 'these parts' : 'this part'}.`)
+        : null,
       ...it.make(),
     ),
   );
@@ -683,8 +738,8 @@ export function open(key, back) {
   focus(it.parts);
   t.focus({ preventScroll: true });
   const y = $('shop').getBoundingClientRect().top,
-    top = innerWidth > 1000 ? 70 : innerHeight * 0.46 + 64;
-  if (y < top || y > innerHeight * 0.8) scrollBy({ top: y - top - 8, behavior: S.calm ? 'auto' : 'smooth' });
+    top = api.cover() + 8;
+  if (y < top || y > innerHeight * 0.8) scrollBy({ top: y - top, behavior: S.calm ? 'auto' : 'smooth' });
 }
 let views = () => {};
 const now = () => (view === 'xray' && shown.length ? focus(shown) : overview());
@@ -718,7 +773,7 @@ export const shop = {
     tabsEl.onkeydown = (e) => {
       const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
       if (!d) return;
-      const i = TABS.findIndex((t) => t[0] === tab),
+      const i = [...tabsEl.children].indexOf(e.target),
         b = tabsEl.children[(i + d + TABS.length) % TABS.length];
       b.click();
       b.focus();
@@ -822,7 +877,7 @@ export const shop = {
     hover.hidden = true;
     S.canvas.onpointermove = S.canvas.onpointerleave = null;
     api.shade(false);
-    S.torch.intensity = 0;
+    S.flashlight.intensity = 0;
     viewsEl.hidden = true;
   },
   refresh() {

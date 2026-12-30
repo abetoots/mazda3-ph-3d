@@ -608,11 +608,7 @@ def electrics():
     for z in np.linspace(0.570, 0.750, 14):
         B("cabin_filter", "white", (0.6245, -0.270, z), (0.006, 0.198, 0.0045), 0.001)
     B("evaporator", "alu", (0.790, -0.020, 0.660), (0.055, 0.250, 0.230), 0.004)
-    (
-        B("horn", "plastic", (2.050, 0.300, 0.330), (0.040, 0.080, 0.080), 0.012, 2)
-        if False
-        else C("horn", "plastic", (2.045, -0.390, 0.390), "x", 0.038, 0.036, 24, 0.008)
-    )
+    C("horn", "plastic", (2.045, -0.390, 0.390), "x", 0.038, 0.036, 24, 0.008)
 
 
 def sensors():
@@ -646,7 +642,6 @@ def sensors():
         C("camera_360", "lensdark", (0.470, s * 0.930, 0.978), "z", 0.011, 0.014, 18)
     C("camera_360", "lensdark", (2.248, 0, 0.520), "x", 0.011, 0.014, 18)
     C("camera_rear", "lensdark", (-2.150, 0.060, 0.700), U(V3(-1, 0, -0.6)), 0.011, 0.020, 18)
-    C("sonar_alarm", "plastic", (-1.70, 0.45, 0.62), "y", 0.02, 0.02, 16) if False else None
 
 
 def underbody():

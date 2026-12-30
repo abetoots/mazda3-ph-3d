@@ -27,7 +27,7 @@ def groups(flips=True):
             G.setdefault((g, node(p) if callable(node) else node), []).append(p)
 
     put("ext", lambda p: "hood" if p["name"] == "hood" else "shared", both(sh))
-    # inside face of the bonnet, so it can open
+    # inside face of the hood, so it can open
     for p in both([q for q in sh if q["name"] == "hood"]):
         G[("ext", "hood")].append(dict(p, mat="under", v=p["v"] - p["n"] * 0.010, n=-p["n"], f=p["f"][:, ::-1]))
     put("ext", "fb", both(fb) + badge("fb"))

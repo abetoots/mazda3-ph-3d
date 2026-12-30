@@ -33,7 +33,7 @@ AX = {"x": V3(1, 0, 0), "y": V3(0, 1, 0), "z": V3(0, 0, 1)}
 
 
 def C(n, m, c, ax, r, h, k=20, b=0.0015, r0=0.0, **kw):
-    """Cylinder (or ring) centred on c, axis ax, height h, bevelled."""
+    """Cylinder (or ring) centered on c, axis ax, height h, bevelled."""
     b = min(b, h * 0.4, r * 0.4)
     p = [(r0, -h / 2), (r - b, -h / 2), (r, -h / 2 + b), (r, h / 2 - b), (r - b, h / 2), (r0, h / 2)]
     p = p + [(r0, -h / 2)] if r0 else p
@@ -89,7 +89,8 @@ def shell(n, m, pts, y0, y1, caps=True, pt=None, k=2, ang=30, close=None, **kw):
         tri = tri[contains_xy(Pg(p).buffer(1e-9), c[:, 0], c[:, 1])]
         o = (k - 1) * m_
         q = add(n, m, V, np.array(F), ang=ang, **kw)
-        orient(q, *([None, None] if False else [pt])) if pt is not None else None
+        if pt is not None:
+            orient(q, pt)
         for off, dy in ((0, -1.0), (o, 1.0)):
             orient(add(n, m, V, tri + off, ang=ang, **kw), d=V3(0, dy if y1 > y0 else -dy, 0))
         return q

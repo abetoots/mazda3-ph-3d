@@ -17,21 +17,19 @@ export const ease = (t) => t * t * (3 - 2 * t);
 export const canvas = document.getElementById('gl'),
   stageEl = document.getElementById('stage'),
   labelsEl = document.getElementById('labels');
-export const renderer = new THREE.WebGLRenderer({
-  canvas,
-  antialias: true,
-  alpha: true,
-  powerPreference: 'high-performance',
-});
-renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.setClearColor(0, 0);
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.setClearColor(0, 0);
+} catch {} // a browser without WebGL: load() reports it, and the text of the page still works
 export const scene = new THREE.Scene(),
   camera = new THREE.PerspectiveCamera(28, 1, 0.05, 120);
 let ratio = Math.min(devicePixelRatio || 1, 2);
 
 // a lamp on the camera, used where the car's own shell keeps the studio light out
-export const torch = new THREE.DirectionalLight('#fff', 0);
-scene.add(torch, torch.target);
+export const flashlight = new THREE.DirectionalLight('#fff', 0);
+scene.add(flashlight, flashlight.target);
 
 // ---------- shared shader pieces ----------
 // Three studio strip lights, intersected per pixel so their reflections slide over the surface as real ones do.
@@ -69,7 +67,7 @@ function patch(m, { cut = cutAll, rm = false, coat = 0, spec = 1 } = {}) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>' + GLSL)
       .replace('#include <clipping_planes_fragment>', 'if(vW.x<uCut.x||vW.x>uCut.y) discard;')
-      // colours are stored as square roots so 8 bits hold dark plastics; alpha is baked ambient occlusion
+      // colors are stored as square roots so 8 bits hold dark plastics; alpha is baked ambient occlusion
       .replace('#include <color_fragment>', 'diffuseColor.rgb*=vColor.rgb*vColor.rgb; float bAO=vColor.a;')
       .replace(
         '#include <roughnessmap_fragment>',
@@ -95,7 +93,7 @@ ${
 if(uFlake>0.){ vec3 cell=floor(vW*1400.); float h=hash3(cell), fw=length(fwidth(vW))*1400.; outgoingLight+=diffuseColor.rgb*boxes(vW,normalize(Rw+(vec3(h,hash3(cell+7.),hash3(cell+13.))-.5)*.5),.05)*step(.86,h)*uFlake*(1.-smoothstep(.6,2.2,fw)); }`
     : `outgoingLight+=boxes(vW,Rw,roughnessFactor*.35)*mix(vec3(.04+.9*fr*pow(1.-roughnessFactor,3.)),diffuseColor.rgb,metalnessFactor)*${spec.toFixed(2)}*(1.-roughnessFactor*.7)*smoothstep(.2,.7,bAO);`
 }
-float edge=smoothstep(.028,0.,min(abs(vW.x-uCut.x),abs(vW.x-uCut.y))); outgoingLight+=uGlow*edge*1.6;
+float edge=smoothstep(.028,0.,min(abs(vW.x-uCut.x),abs(vW.x-uCut.y))); outgoingLight=mix(outgoingLight,uGlow*1.6,edge);
 #include <opaque_fragment>`,
       );
   };
@@ -220,6 +218,7 @@ export const extG = new THREE.Group(),
 bodyG.add(extG, cabinG, ghostG);
 
 export async function load(onBytes) {
+  if (!renderer) throw Error('no WebGL');
   const r = await fetch('car.txt');
   if (!r.ok) throw Error('model ' + r.status);
   const rd = r.body.getReader(),
@@ -385,7 +384,7 @@ export function setCrank(deg) {
       m = gasMat[i];
     g.scale.y = Math.max(0.004, top - bot);
     g.position.copy(P(E.X, y, (top + bot) / 2));
-    // stroke colours: burning, exhaust, fresh charge, squeezed charge
+    // stroke colors: burning, exhaust, fresh charge, squeezed charge
     const s = Math.floor(f / 180),
       t = (f % 180) / 180;
     m.color.set(['#ff8b2b', '#8c8178', '#5fa8ff', '#5fa8ff'][s]);
@@ -429,11 +428,8 @@ export function applyExt() {
       sd: both ? look.split < 0.999 : look.body === 'sd',
     };
   cuts.shared.value.set(xs, 99);
-  cuts.fb.value.set(xs, both ? xm : 99);
+  cuts.fb.value.set(xs, on.sd ? xm : 99); // nothing else draws the nose once the sedan is gone
   cuts.sd.value.set(both ? Math.max(xm, xs) : xs, 99);
-  if (!both) {
-    cuts.fb.value.y = cuts.sd.value.y = 99;
-  }
   for (const n of ['shared', 'hood', 'fb', 'sd']) node[n].visible = solid && on[n === 'hood' ? 'shared' : n];
   for (const q of wheelAt) q.s.visible = look.wheels || q.s.position.x > xs; // they leave with the paint, not before it
   node.under.visible = solid;
@@ -461,7 +457,7 @@ export function setPaint(p) {
   U.uFlake.value = p.flake || 0;
   ghost.uniforms.c.value.set(p.ghost);
   dim.uniforms.c.value.set(p.ghost);
-  U.uGlow.value.set(p.ghost);
+  U.uGlow.value.set(p.seam || p.ghost); // must stand out from the paint
   setEnv(p.env[0], p.env[1], p.env[2] || 1);
   ground.material.color.set(p.shadow);
   ground.material.opacity = p.shadowA ?? 0.85;
@@ -579,8 +575,8 @@ function place(dt) {
   camera.far = c.d + 60;
   camera.setViewOffset(W, H, -c.cx, -c.cy, W, H);
   camera.updateProjectionMatrix();
-  torch.position.copy(camera.position);
-  torch.target.position.copy(t);
+  flashlight.position.copy(camera.position);
+  flashlight.target.position.copy(t);
   ground.visible = camera.position.y > 0 && look.wheels;
   return moving;
 }
@@ -617,17 +613,19 @@ function placeTags() {
     q.e.hidden = q.dot.hidden = off;
     if (off) continue;
     const w = q.e.offsetWidth || 90,
-      h = q.e.offsetHeight || 26;
-    let lx = clamp(x + q.dx - w / 2, free.l + 6, W - free.r - w - 6),
-      ly = clamp(y + q.dy - h / 2, free.t + 4, H - free.b - h - 4);
-    for (let i = 0; i < 9; i++) {
-      const hit = used.find((r) => lx < r[2] && lx + w > r[0] && ly < r[3] && ly + h > r[1]);
-      if (!hit) break;
-      ly = q.dy <= 0 ? hit[1] - h - 3 : hit[3] + 3;
-      if (ly < free.t) {
-        ly = hit[3] + 3;
-        q.dy = 34;
-      }
+      h = q.e.offsetHeight || 26,
+      lx = clamp(x + q.dx - w / 2, free.l + 6, W - free.r - w - 6),
+      wish = clamp(y + q.dy - h / 2, free.t + 4, H - free.b - h - 4),
+      fits = (t) =>
+        t >= free.t && t + h <= H - free.b && !used.some((r) => lx < r[2] && lx + w > r[0] && t < r[3] && t + h > r[1]),
+      // the nearest gap next to another label; labels above their point go up if they can, those below it go down
+      cost = (t) => Math.abs(t - wish) + ((t - wish) * (q.dy > 0 ? -1 : 1) > 0 ? H : 0),
+      gaps = [wish, ...used.flatMap((r) => [r[1] - h - 3, r[3] + 3])].filter(fits),
+      ly = gaps.sort((a, b) => cost(a) - cost(b))[0];
+    // no room left on a small screen: the text names this part too
+    if (ly === undefined) {
+      q.e.hidden = q.dot.hidden = true;
+      continue;
     }
     used.push([lx, ly, lx + w, ly + h]);
     q.e.style.transform = `translate(${lx.toFixed(1)}px,${ly.toFixed(1)}px)`;
@@ -645,6 +643,7 @@ let moved = 0,
   onPick = null,
   pinch = 0;
 const ray = new THREE.Raycaster();
+ray.layers.enableAll(); // faded parts can be tapped too
 export const setPick = (f) => {
   onPick = f;
   canvas.classList.toggle('pick', !!f);
@@ -706,8 +705,11 @@ canvas.addEventListener('keydown', (e) => {
 export function hitTest(cx, cy) {
   const r = canvas.getBoundingClientRect();
   ray.setFromCamera(new V2(((cx - r.left) / r.width) * 2 - 1, 1 - ((cy - r.top) / r.height) * 2), camera);
-  const list = Object.values(part).filter((p) => p.visible && !p.userData.faded);
-  const h = ray.intersectObjects(list, true).find((q) => q.object.visible);
+  const hits = ray.intersectObjects(
+      Object.values(part).filter((p) => p.visible),
+      true,
+    ),
+    h = hits.find((q) => q.object.layers.isEnabled(0)) || hits[0]; // a lit part wins over the faded ones around it
   return h ? { part: h.object.userData.part, point: h.point } : null;
 }
 
@@ -734,6 +736,7 @@ export const stop = (a) => {
   anims = anims.filter((q) => q !== a);
 };
 function size() {
+  if (!renderer) return;
   const w = stageEl.clientWidth,
     h = stageEl.clientHeight;
   renderer.setPixelRatio(ratio);

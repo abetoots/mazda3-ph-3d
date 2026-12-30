@@ -3,6 +3,11 @@
 // Each group: p parts to light up, u urgency (see data.js), a what to check first, c codes.
 // A text that says "cylinder 2" or "coil 2" lights up that cylinder's parts only.
 const cyl = (a, f) => Object.fromEntries(a.map((c, i) => [c, f(i + 1)]));
+// offered on the Fault codes tab before anyone searches
+export const COMMON =
+  'P0171 P0300 P0301 P0126 P0457 P0524 P0335 P2101 P0087 P0741 P1200 P0A7A P0A9C U3000 C0034 C2005 C200D U0100'.split(
+    ' ',
+  );
 export const CODES = [
   {
     p: ['svt_in', 'fusebox_engine'],
@@ -153,7 +158,7 @@ export const CODES = [
   {
     p: ['fan', 'coolant_tank', 'water_pump', 'coolant_valve'],
     u: 3,
-    a: 'Pull over and let it cool. Follow the overheating steps under How to.',
+    a: 'Pull over, let it cool and follow the overheating steps.',
     c: { P111A: 'Coolant too hot', P117A: 'Engine oil too hot' },
   },
   {
@@ -265,24 +270,24 @@ export const CODES = [
   {
     p: ['coils', 'plugs', 'injectors'],
     u: 2,
-    a: 'If the light flashes, ease off now. Swap the coil with a neighbour, clear, drive and see if the code moves.',
+    a: 'If the light flashes, ease off now. Swap the coil with a neighbor, clear, drive and see if the code moves.',
     c: {
       P0300: 'Misfire on several cylinders',
       ...cyl(
         ['P0301', 'P0302', 'P0303', 'P0304'],
-        (n) => `Misfire, cylinder ${n}${n === 1 ? ' (belt end)' : n === 4 ? ' (gearbox end)' : ''}`,
+        (n) => `Misfire, cylinder ${n}${n === 1 ? ' (belt end)' : n === 4 ? ' (transmission end)' : ''}`,
       ),
     },
   },
   {
     p: ['coils', 'loom'],
     u: 2,
-    a: 'The ion sensor is part of the coil. Swap that coil with a neighbour and see if the code moves.',
+    a: 'The ion sensor is part of the coil. Swap that coil with a neighbor and see if the code moves.',
     c: cyl(['P2302', 'P2305', 'P2308', 'P2311'], (n) => `Ion sensor in coil ${n}: circuit fault`),
   },
   {
     p: ['plugs', 'injectors', 'sens_knock'],
-    u: 3,
+    u: 2,
     a: 'Fuel lights before the spark. Ease off, avoid full throttle and check fuel quality, plugs and engine temperature.',
     c: { P0324: 'Early ignition detected', P130C: 'Early ignition detected, power limited' },
   },
@@ -303,9 +308,9 @@ export const CODES = [
     u: 1,
     a: 'Tighten or replace the fuel cap first. A garage finds the rest with smoke.',
     c: {
-      P0442: 'Fuel vapour: small leak',
-      P0455: 'Fuel vapour: large leak',
-      P0456: 'Fuel vapour: very small leak',
+      P0442: 'Fuel vapor: small leak',
+      P0455: 'Fuel vapor: large leak',
+      P0456: 'Fuel vapor: very small leak',
       P0457: 'Fuel cap loose or missing',
     },
   },
@@ -439,7 +444,7 @@ export const CODES = [
     p: ['pcm', 'fusebox_cabin'],
     u: 2,
     a: 'Try the second key. If the security light stays on, only a dealer can match keys and computer.',
-    c: { P1260: 'Immobiliser blocks the engine', P2610: 'Body computer fault' },
+    c: { P1260: 'Immobilizer blocks the engine', P2610: 'Body computer fault' },
   },
   {
     p: ['alternator', 'belt', 'battery_12v'],
@@ -528,7 +533,7 @@ export const CODES = [
   {
     p: ['isg', 'belt_isg'],
     u: 3,
-    a: 'The car now runs on the 12-volt battery alone and stops when that is flat. Go straight to a dealer or have it towed.',
+    a: 'Stop in a safe place and have the car towed. It now runs on the 12-volt battery alone and stops when that is flat.',
     c: {
       P0A7A: 'Starter-generator: drive circuit fault',
       P1BC5: 'Starter-generator: drive circuit fault',
@@ -578,24 +583,24 @@ export const CODES = [
     u: 2,
     a: 'Check the converter’s connector and its 200 A fuse. Then measure the 12-volt battery with the engine running.',
     c: {
-      P1628: 'DC-DC converter: ignition signal does not match',
-      U3000: 'Control unit reports an inner fault (DC-DC converter: output too high)',
-      U0298: 'No data from the DC-DC converter',
-      U212B: 'DC-DC converter hears nothing from the body computer',
-      U250B: 'DC-DC converter gets a bad signal from the body computer',
+      P1628: '24 to 12 volt converter: ignition signal does not match',
+      U3000: 'Control unit reports an inner fault (24 to 12 volt converter: output too high)',
+      U0298: 'No data from the 24 to 12 volt converter',
+      U212B: '24 to 12 volt converter hears nothing from the body computer',
+      U250B: '24 to 12 volt converter gets a bad signal from the body computer',
     },
   },
 
   {
     p: ['atf', 'atf_cooler', 'transaxle'],
     u: 3,
-    a: 'Stop in P and let the engine idle until the message goes. Then have the fluid checked.',
-    c: { P0218: 'Gearbox too hot: protection active', P1783: 'Gearbox protection active' },
+    a: 'Park in a safe place at once and call a dealer. Have the fluid level and the cooler checked.',
+    c: { P0218: 'Transmission too hot: protection active', P1783: 'Transmission protection active' },
   },
   {
     p: ['shift', 'transaxle'],
     u: 2,
-    a: 'Check the cable adjustment and the plug on the gearbox.',
+    a: 'Check the cable adjustment and the plug on the transmission.',
     c: {
       P0706: 'Lever position sensor: reading does not fit',
       P0707: 'Lever position sensor: signal low',
@@ -606,13 +611,13 @@ export const CODES = [
   {
     p: ['valve_body', 'atf'],
     u: 2,
-    a: 'Check the main gearbox plug for fluid or water.',
+    a: 'Check the main transmission plug for fluid or water.',
     c: {
-      P0711: 'Gearbox fluid temperature: reading does not fit',
-      P0712: 'Gearbox fluid temperature: signal low',
-      P0713: 'Gearbox fluid temperature: signal high',
-      P0666: 'Gearbox computer temperature sensor: circuit',
-      P0667: 'Gearbox computer temperature: reading does not fit',
+      P0711: 'Transmission fluid temperature: reading does not fit',
+      P0712: 'Transmission fluid temperature: signal low',
+      P0713: 'Transmission fluid temperature: signal high',
+      P0666: 'Transmission computer temperature sensor: circuit',
+      P0667: 'Transmission computer temperature: reading does not fit',
       P0842: 'Fluid pressure switch 1 stuck on',
       P0843: 'Fluid pressure switch 1 stuck off',
       P0847: 'Fluid pressure switch 2 stuck on',
@@ -621,22 +626,22 @@ export const CODES = [
       P0873: 'Fluid pressure switch 3 stuck off',
       P0877: 'Fluid pressure switch 4 stuck on',
       P0878: 'Fluid pressure switch 4 stuck off',
-      P0882: 'Gearbox computer: supply voltage low',
-      P0883: 'Gearbox computer: supply voltage high',
+      P0882: 'Transmission computer: supply voltage low',
+      P0883: 'Transmission computer: supply voltage high',
       P2530: 'Ignition switch signal stuck off',
     },
   },
   {
     p: ['sens_speed', 'transaxle'],
     u: 2,
-    a: 'Check the sensor plugs and wires before opening the gearbox.',
+    a: 'Check the sensor plugs and wires before opening the transmission.',
     c: {
-      P0715: 'Gearbox input speed: bad signal',
-      P0716: 'Gearbox input speed: reading does not fit',
-      P0717: 'Gearbox input speed: no signal',
-      P0720: 'Gearbox output speed: reading does not fit',
-      P0721: 'Gearbox output speed: bad signal',
-      P0722: 'Gearbox output speed: no signal',
+      P0715: 'Transmission input speed: bad signal',
+      P0716: 'Transmission input speed: reading does not fit',
+      P0717: 'Transmission input speed: no signal',
+      P0720: 'Transmission output speed: reading does not fit',
+      P0721: 'Transmission output speed: bad signal',
+      P0722: 'Transmission output speed: no signal',
     },
   },
   {
@@ -649,7 +654,7 @@ export const CODES = [
       P073D: 'Neutral ratio wrong (US bulletin 05-001/25)',
       P0780: 'Gear change fault',
       P1728: 'A clutch slips',
-      P1738: 'Gearbox: internal fault',
+      P1738: 'Transmission: internal fault',
       P2855: 'Low clutch: pressure leak',
     },
   },
@@ -790,10 +795,10 @@ export const CODES = [
     c: {
       U0001: 'Data network fault',
       U0073: 'Data network of this unit down',
-      U0074: 'Data line between engine and gearbox computer down',
+      U0074: 'Data line between engine and transmission computer down',
       U0075: 'Fast data network down',
       U0100: 'No data from the engine computer',
-      U0101: 'No data from the gearbox computer',
+      U0101: 'No data from the transmission computer',
       U0115: 'No data from the engine computer (local line)',
       U0121: 'No data from the ABS unit',
       U0129: 'No data from the electric brake unit',
@@ -803,7 +808,7 @@ export const CODES = [
       U0155: 'No data from the gauge cluster',
       U0164: 'No data from the dash power unit',
       U0284: 'No data from the grille shutter',
-      U0302: 'Gearbox computer reports a fault',
+      U0302: 'Transmission computer reports a fault',
       U0322: 'Body computer reports a fault',
       U0323: 'Gauge cluster reports a fault',
       U0336: 'Airbag unit reports a fault',
@@ -818,7 +823,7 @@ export const CODES = [
       U212E: 'No data from the door electronics',
       U2131: 'No data from the power supply unit',
       U2133: 'No data from the climate control',
-      U213D: 'No data from the gearbox computer (local line)',
+      U213D: 'No data from the transmission computer (local line)',
       U2300: 'Configuration missing or wrong',
       U2501: 'Bad signal from the body computer',
     },

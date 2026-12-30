@@ -124,7 +124,7 @@ class Cut:
         s.b = b
 
     def _c(s, p, sm=0.012, h=0.01, yc=None):
-        """Centripetal spline, then a light Gaussian; ends stay put, ends on the centre line stay symmetric (yc = y column)."""
+        """Centripetal spline, then a light Gaussian; ends stay put, ends on the center line stay symmetric (yc = y column)."""
         from scipy.interpolate import CubicSpline
         from scipy.ndimage import gaussian_filter1d
 
@@ -422,7 +422,7 @@ def basis(z):
 
 
 def rbox(name, mat, c, s, r=0.01, seg=2, rot=None, taper=1.0, ang=50, **kw):
-    """Rounded box centred at c, size s."""
+    """Rounded box centered at c, size s."""
     s = np.asarray(s, float) / 2
     r = min(r, *(s * 0.98))
     g = []

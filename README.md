@@ -2,13 +2,13 @@
 
 An interactive 3D guide to the 2027 Mazda3 sold in the Philippines. Turn the car, see through it, and tap a part to learn what it does. You can also look up a warning light, or a fault code such as P0301 from a scan tool, and see which parts to check.
 
-![A red Mazda3 sedan on the page, next to the choice of body, version and colour, with the price](docs/showroom.webp)
+![A red Mazda3 sedan on the page, next to the choice of body, version and color, with the price](docs/showroom.webp)
 
 **This is an unofficial project.** It is not connected with Mazda or its Philippine distributor.
 
 ## What it does
 
-- **Set up a car:** sedan or fastback, Sport or HEV (the hybrid), seven colours, with the Philippine price.
+- **Set up a car:** sedan or fastback, Sport or HEV (the hybrid), seven colors, with the Philippine price.
 - **See how it works:** engine, hybrid system, cornering, safety sensors and cabin.
 - **Check it against Philippine roads:** flood depth and number coding days.
 - **Find a fault:** 110 parts on a see-through car, 464 fault codes, symptoms and warning lights.
@@ -16,7 +16,7 @@ An interactive 3D guide to the 2027 Mazda3 sold in the Philippines. Turn the car
 
 ![The same car see-through in the workshop. The brake warning light is explained, and the parts behind it are lit up and named](docs/workshop.webp)
 
-The car is our own model, built from published dimensions and drawings. Parts sit within a few centimetres of their real place. Use the page to find a part, not to measure one. The facts come from Mazda's owner's manual, its Philippine website and other sources that the page lists at the end. Leave airbags, seat belts, high-pressure fuel and the 24-volt system to a Mazda technician.
+The car is our own model, built from published dimensions and drawings. Parts sit within a few centimeters of their real place. Use the page to find a part, not to measure one. The facts come from Mazda's owner's manual, its Philippine website and other sources that the page lists at the end. Leave airbags, seat belts, high-pressure fuel and the 24-volt system to a Mazda technician.
 
 ## Tell us what is wrong or missing
 
@@ -51,10 +51,11 @@ Then open <http://localhost:8000>. On Windows, type `py` instead of `python3`. O
 | `js/stage.js`                                 | the 3D view: loading, camera, light, and which part you tapped                                     |
 | `model/`                                      | the scripts that build the car in [Blender](https://www.blender.org)                               |
 | `car.txt`, `ground-fb.webp`, `ground-sd.webp` | the finished car and its shadows, written by those scripts                                         |
+| `three/`                                      | [three.js](https://threejs.org), the 3D library, copied unchanged                                  |
 | `test/`                                       | the checks                                                                                         |
 
-## Licence
+## License
 
-[MIT](LICENSE). You may use, change and share this project, also commercially, if you keep the notice. The licence covers our code, text and 3D model. It gives no rights to Mazda's name, its trademarks or the design of its cars.
+[MIT](LICENSE). You may use, change and share this project, also commercially, if you keep the notice. The license covers our code, text and 3D model. It gives no rights to Mazda's name, its trademarks or the design of its cars.
 
-The page loads [three.js](https://threejs.org) (MIT) and the fonts Hanken Grotesk and Tenor Sans (SIL Open Font License) from the web. They are not part of this repository.
+The folder `three/` belongs to the authors of three.js and of [meshoptimizer](https://github.com/zeux/meshoptimizer), and has [its own MIT license](three/LICENSE). The page loads its fonts, Hanken Grotesk and Tenor Sans (SIL Open Font License), from Google. They are not part of this repository.

@@ -1,4 +1,4 @@
-"""Smooth implicit body surface fitted to measured 3D points (metres; +x front, +y car's left, z up)."""
+"""Smooth implicit body surface fitted to measured 3D points (meters; +x front, +y car's left, z up)."""
 
 import numpy as np
 from scipy.interpolate import PchipInterpolator, CubicSpline, splprep, splev
@@ -53,7 +53,7 @@ def fit(pts, normals, lam=2e-6, d=0.05):
     k3 = np.abs(inn[:, 1]) > 1e-4
     A = np.r_[on, mir(out, k2), mir(inn, k3)]
     v = np.r_[np.zeros(len(on)), d * np.ones(len(out) + k2.sum()), -d * np.ones(len(inn) + k3.sum())]
-    # drop near-duplicate centres
+    # drop near-duplicate centers
     _, u = np.unique(np.round(A / 1.5e-3), axis=0, return_index=True)
     A, v = A[u], v[u]
     from scipy.spatial import cKDTree
