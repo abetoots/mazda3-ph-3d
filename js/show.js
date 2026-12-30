@@ -1488,6 +1488,12 @@ addEventListener('resize', () => {
   where();
   frameArea();
 });
+// Chrome forgets a link to a chapter that someone follows while the page still glides to another place
+addEventListener('click', (e) => {
+  const link = e.target.closest('a[href^="#"]');
+  if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey)
+    requestAnimationFrame(() => document.querySelector(link.hash).scrollIntoView());
+});
 // the browser puts what gets the focus in the middle of the window, which on a narrow screen is half under the car
 document.querySelector('.flow').addEventListener('keyup', (e) => {
   if (e.key === 'Tab' && narrow.matches) e.target.scrollIntoView({ block: 'nearest' });

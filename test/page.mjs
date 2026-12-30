@@ -18,6 +18,8 @@ const TYPE = {
 async function visit(browser, { missing, before, ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options });
   const p = await context.newPage();
+  // the car in a quarter of the pixels, because a machine without a graphics card draws it slowly
+  await p.addInitScript("Object.defineProperty(window, 'devicePixelRatio', { value: 0.5 })");
   if (before) await p.addInitScript(before);
   if (missing === 'webgl')
     await p.addInitScript(() => {
@@ -58,17 +60,19 @@ async function visit(browser, { missing, before, ...options } = {}) {
     });
   return p;
 }
-// waits until the page has stopped scrolling: 15 screen refreshes at the same place
+// waits until the page has stopped scrolling: at the same place for 5 screen refreshes and a quarter of a second
 const still = (p) =>
   p.evaluate(async () => {
-    for (let n = 0, y; n < 15; y = scrollY) {
+    for (let n = 0, y, since; n < 5 || performance.now() < since + 250; y = scrollY) {
       await new Promise(requestAnimationFrame);
       n = scrollY === y ? n + 1 : 0;
+      if (!n) since = performance.now();
     }
   });
 const arrived = async (p, chapter) => {
   await p.waitForSelector(`nav a[href="#${chapter}"][aria-current]`);
   await still(p);
+  assert.equal(await p.getAttribute('nav a[aria-current]', 'href'), '#' + chapter, 'the page only passed by');
 };
 // goes to a chapter by the menu; p.click() would scroll the page before it clicks
 const go = async (p, chapter) => {
@@ -236,6 +240,9 @@ const checks = {
         const { top } = document.querySelector(what).getBoundingClientRect();
         return top >= document.getElementById('stage').getBoundingClientRect().bottom && top < innerHeight - 40;
       }, what);
+    // the last link counts, also when the page still glides to another chapter
+    await p.dispatchEvent('nav a[href="#workshop"]', 'click');
+    await p.waitForFunction(() => scrollY > 500);
     await go(p, 'safety');
     await p.tap('#a-0');
     await still(p);
@@ -329,23 +336,26 @@ const checks = {
     assert.deepEqual(await restless(p, { except: 'engine' }), []);
     await scrolling('');
 
-    // the smallest phone, on the card with the most suspects: no label covers another one or a button
+    // the smallest phone, on the cards with the most suspects: no label covers another one or a button
     await p.setViewportSize({ width: 320, height: 568 });
-    await p.evaluate(async () => {
-      const [{ open }, { SYMPTOMS }] = await Promise.all([import('/js/shop.js'), import('/js/data.js')]);
-      const most = Math.max(...SYMPTOMS.map((s) => s[4].length));
-      open('symptoms:' + SYMPTOMS.findIndex((s) => s[4].length === most));
+    const full = await p.evaluate(async () => {
+      const { SYMPTOMS } = await import('/js/data.js');
+      return SYMPTOMS.flatMap(([title, , , , parts], i) => (parts.length > 5 ? [[title, 'symptoms:' + i]] : []));
     });
-    assert(await atRest(p), 'the picture never comes to rest');
-    const covered = await p.evaluate(() => {
-      const all = [...document.querySelectorAll('#labels .tag:not([hidden]), #views, #tools')];
-      const over = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-      const box = (e) => e.getBoundingClientRect();
-      return all.flatMap((a, i) =>
-        all.slice(i + 1).flatMap((b) => (over(box(a), box(b)) ? [a.textContent + ' / ' + b.textContent] : [])),
-      );
-    });
-    assert.deepEqual(covered, []);
+    assert(full.length > 1);
+    for (const [title, key] of full) {
+      await p.evaluate(async (key) => (await import('/js/shop.js')).open(key), key);
+      assert(await atRest(p), 'the picture never comes to rest');
+      const covered = await p.evaluate(() => {
+        const all = [...document.querySelectorAll('#labels .tag:not([hidden]), #views, #tools')];
+        const over = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        const box = (e) => e.getBoundingClientRect();
+        return all.flatMap((a, i) =>
+          all.slice(i + 1).flatMap((b) => (over(box(a), box(b)) ? [a.textContent + ' / ' + b.textContent] : [])),
+        );
+      });
+      assert.deepEqual(covered, [], title);
+    }
     // the car does not cover the field that a keyboard leads to
     await go(p, 'workshop');
     await p.focus('#tabs [tabindex="0"]');

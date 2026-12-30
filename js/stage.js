@@ -720,6 +720,7 @@ export function hitTest(cx, cy) {
 export const ticks = new Set();
 let need = 2,
   last = 0,
+  dt = 0,
   slow = 0;
 export const invalidate = () => {
   need = Math.max(need, 2);
@@ -750,7 +751,8 @@ new ResizeObserver(size).observe(stageEl);
 export let frames = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+  // at most twice the step before: the car does not jump after a single hiccup, and a slow device still keeps time
+  dt = Math.min(0.5, Math.max(0.05, dt * 2), (now - last) / 1000 || 0.016);
   last = now;
   if (document.hidden) return;
   for (const a of anims.slice()) {
