@@ -1,0 +1,8 @@
+node_modules/
+.venv/
+__pycache__/
+
+# written by the model scripts
+model/*.pkl
+model/*.glb
+model/*.png

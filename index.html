@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en" data-p="soul">
+  <head>
+    <meta charset="utf-8" />
+    <title>Mazda3 Philippines in 3D</title>
+    <!-- search text for the claude.ai copy of this page, unused elsewhere -->
+    <meta
+      name="claude:search"
+      content="Interactive 3D explainer and workshop guide to the 2027 Mazda3 sold in the Philippines. Pick sedan or fastback, Sport or HEV and a paint colour, see the price, then scroll through a cutaway engine, the mild hybrid, cornering, safety sensors, cabin, flood depth and number coding. A workshop section finds parts, symptoms, fault codes, warning lights, fluids and fuses on an X-ray car. Unofficial car configurator, cutaway and repair reference."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Tenor+Sans&display=swap"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="#top">Mazda3 in the Philippines</a>
+      <nav class="scroll" aria-label="Chapters">
+        <a href="#top">Configure</a><a href="#light">Light</a><a href="#bodies">Bodies</a><a href="#engine">Engine</a
+        ><a href="#hybrid">Hybrid</a><a href="#cornering">Cornering</a><a href="#safety">Safety</a
+        ><a href="#cabin">Cabin</a><a href="#philippines">Floods and coding</a><a href="#choose">Sport or HEV</a
+        ><a href="#workshop" class="key">Workshop</a>
+      </nav>
+    </header>
+
+    <main>
+      <div id="stage">
+        <canvas
+          id="gl"
+          tabindex="0"
+          role="img"
+          aria-label="3D model of the Mazda3. Drag or use the arrow keys to turn it, plus and minus to zoom."
+        ></canvas>
+        <div id="labels" aria-hidden="true"></div>
+        <div id="load" role="status">
+          <span id="loadText">Loading the 3D car</span><b><i id="loadBar"></i></b>
+        </div>
+        <div id="tools">
+          <span id="hint">Drag to turn the car</span><button type="button" id="zin" aria-label="Zoom in">+</button
+          ><button type="button" id="zout" aria-label="Zoom out">−</button>
+        </div>
+      </div>
+
+      <div class="flow">
+        <section id="top">
+          <div class="panel">
+            <h1>The 2027 Mazda3, inside and out</h1>
+            <p class="lead">
+              An unofficial 3D guide to the car sold in the Philippines. Set it up in your colour, see how it works,
+              then use the <a href="#workshop">workshop</a> to trace a symptom or fault code to the part behind it.
+            </p>
+            <div class="opts">
+              <fieldset class="seg">
+                <legend>Body</legend>
+                <label><input type="radio" name="body" id="b-sd" value="sd" checked /><span>Sedan</span></label
+                ><label><input type="radio" name="body" id="b-fb" value="fb" /><span>Fastback</span></label>
+              </fieldset>
+              <fieldset class="seg">
+                <legend>Version</legend>
+                <label><input type="radio" name="trim" id="v-sport" value="sport" checked /><span>Sport</span></label
+                ><label><input type="radio" name="trim" id="v-hev" value="hev" /><span>HEV</span></label>
+              </fieldset>
+            </div>
+            <fieldset class="paints">
+              <legend>Paint: <b id="paintName">Soul Red Crystal</b></legend>
+              <div id="paints"></div>
+            </fieldset>
+            <p class="price"><output id="price">₱1,532,400</output><span id="priceNote"></span></p>
+            <dl class="facts" id="facts"></dl>
+          </div>
+        </section>
+
+        <section id="light">
+          <div class="panel">
+            <h2>No crease on the doors, so light does the drawing</h2>
+            <p>
+              Most cars get their shape from pressed lines along the side. The Mazda3 has none below the window line.
+              Its door skins curve in and out instead, and they bend reflections into a long S.
+            </p>
+            <label class="range" for="lamp"
+              ><span>Move the lamp across the car</span><input type="range" id="lamp" min="0" max="100" value="38"
+            /></label>
+            <p class="small">
+              The strip lights are calculated for every pixel, so they slide over the surface the way showroom tubes do.
+              Try it on Jet Black, then on Snowflake White.
+            </p>
+          </div>
+        </section>
+
+        <section id="bodies">
+          <div class="panel">
+            <h2>Two cars behind one nose</h2>
+            <p>
+              Drag the seam. In front of the windscreen the two are alike. Behind it the fastback has a thick rear
+              pillar and a short tail, and the sedan is 20 cm longer with a bigger boot.
+            </p>
+            <label class="range" for="seam"
+              ><span class="ends"><b>Sedan</b><b>Fastback</b></span
+              ><input
+                type="range"
+                id="seam"
+                min="0"
+                max="100"
+                value="52"
+                aria-label="Move the seam between sedan and fastback"
+            /></label>
+            <table class="sizes" id="sizes"></table>
+            <p class="small">
+              Both seat five and share the same 2,725 mm wheelbase. Most cargo figure is with the rear seats folded.
+            </p>
+          </div>
+        </section>
+
+        <section id="engine">
+          <div class="panel">
+            <h2>It squeezes harder than most petrol engines</h2>
+            <p>
+              Each cylinder holds 541 cc with the piston down. With the piston up, that is packed into 41.6 cc: a ratio
+              of 13 to 1. On paper that lifts the ceiling on efficiency from 60% at 10 to 1 up to 64%. Fuel sprayed
+              straight into the cylinder cools the charge, and the hollow in each piston gives the flame room to grow,
+              so it runs on 91 to 95 RON.
+            </p>
+            <div class="row">
+              <button type="button" id="engPlay" aria-pressed="true">Pause engine</button
+              ><label class="range" for="engRpm"
+                ><span>Speed <b id="engRpmV">30</b> rpm</span
+                ><input type="range" id="engRpm" min="4" max="160" value="30"
+              /></label>
+            </div>
+            <label class="range" for="engDeg"
+              ><span>Turn the crank by hand: <b id="engDegV">0</b>°</span
+              ><input type="range" id="engDeg" min="0" max="720" value="60"
+            /></label>
+            <ol class="strokes" id="strokes">
+              <li><i style="--c: #5fa8ff"></i><b>Intake</b> air in, fuel sprayed</li>
+              <li><i style="--c: #b48bff"></i><b>Compression</b> 13 to 1</li>
+              <li><i style="--c: #ff8b2b"></i><b>Power</b> the only stroke that pushes</li>
+              <li><i style="--c: #a39a90"></i><b>Exhaust</b> burnt gas out</li>
+            </ol>
+            <p class="small">
+              The marked stroke is cylinder 1, at the belt end. Firing order is 1-3-4-2. The model runs far slower than
+              the real idle of about 600 rpm.
+            </p>
+          </div>
+        </section>
+
+        <section id="hybrid">
+          <div class="panel">
+            <h2>The HEV helps the engine. It does not replace it</h2>
+            <p>
+              A small belt motor works as starter, generator and helper. Slow down and it turns the car’s motion into
+              electricity for a 24-volt battery under the front passenger’s floor. Pull away and it gives some back.
+            </p>
+            <div class="row">
+              <button type="button" id="hold" class="big">Hold to accelerate</button>
+              <p class="read">
+                <b id="hSpeed">0</b> km/h<span id="hState" aria-live="polite"
+                  >Stopped. Engine off, the battery runs the lights and audio.</span
+                >
+              </p>
+            </div>
+            <div class="meter">
+              <span>24-volt battery</span><b><i id="hSoc"></i></b><span id="hSocV">50%</span>
+            </div>
+            <dl class="facts">
+              <div>
+                <dt>Motor</dt>
+                <dd>5.1 kW, 49 Nm</dd>
+              </div>
+              <div>
+                <dt>Battery</dt>
+                <dd>0.216 kWh</dd>
+              </div>
+              <div>
+                <dt>Full stops it can hold</dt>
+                <dd>about 4 from 60 km/h</dd>
+              </div>
+            </dl>
+            <p class="small">
+              Mazda Philippines writes that the HEV can move on electric power alone. A 5.1 kW belt motor makes this a
+              mild hybrid, so expect smooth restarts and a little help, not silent electric driving. The charge shown
+              here is a simplified simulation.
+            </p>
+          </div>
+        </section>
+
+        <section id="cornering">
+          <div class="panel">
+            <h2>It leans on the front tyres as you turn in</h2>
+            <p>
+              G-Vectoring Control Plus trims engine torque by a hair when you turn the wheel, which presses the front
+              tyres down. It hands the torque back in mid-corner. As you straighten up, it brushes the outer brakes to
+              pull the car out of the turn.
+            </p>
+            <label class="range" for="bend"
+              ><span>Drive through the bend</span><input type="range" id="bend" min="0" max="100" value="34"
+            /></label>
+            <p class="read">
+              <b id="bendT">Turning in</b
+              ><span id="bendD">Torque eases off for a moment and load moves to the front tyres.</span>
+            </p>
+            <p class="small">
+              Lean and dive are exaggerated about ten times. In the real car you only feel it as fewer small steering
+              corrections. Standard on both versions.
+            </p>
+          </div>
+        </section>
+
+        <section id="safety">
+          <div class="panel">
+            <h2>What it looks out for in traffic</h2>
+            <div class="chips" id="adas" role="group" aria-label="Safety features"></div>
+            <p class="read"><b id="adasT"></b><span id="adasD"></span></p>
+            <p class="small">
+              Fans show where each sensor looks, not its true range. These systems assist and can miss things, so the
+              driver stays responsible. Mazda’s update for the 2027 models made the longer list standard on the Sport,
+              but the spec page and June brochure still show the shorter one. Ask the dealer to confirm on the actual
+              unit.
+            </p>
+          </div>
+        </section>
+
+        <section id="cabin">
+          <div class="panel">
+            <h2>Sit inside and look around</h2>
+            <div class="chips" id="cab" role="group" aria-label="Cabin views"></div>
+            <p class="read"><b id="cabT"></b><span id="cabD"></span></p>
+            <p class="small">
+              Both versions have black leather, a 10-way power driver’s seat with memory, dual-zone air-conditioning, a
+              sunroof, a head-up display, wireless CarPlay and a wireless charger.
+            </p>
+          </div>
+        </section>
+
+        <section id="philippines">
+          <div class="panel">
+            <h2>Floods, coding days and service</h2>
+            <label class="range" for="flood"
+              ><span>Flood depth: <b id="floodV">8</b> inches</span
+              ><input type="range" id="flood" min="0" max="45" value="8"
+            /></label>
+            <p class="read"><b id="floodT"></b><span id="floodD"></span></p>
+            <div class="split">
+              <label for="digit"
+                >Last plate digit<select id="digit">
+                  <option value="">Choose</option>
+                  <option>1</option>
+                  <option>2</option>
+                  <option>3</option>
+                  <option>4</option>
+                  <option>5</option>
+                  <option>6</option>
+                  <option>7</option>
+                  <option>8</option>
+                  <option>9</option>
+                  <option>0</option>
+                </select></label
+              >
+              <p id="coding">Pick the last digit to see the Metro Manila coding day. The plate on the car follows.</p>
+            </div>
+            <dl class="facts">
+              <div>
+                <dt>Free service plan</dt>
+                <dd>5 years or 100,000&nbsp;km</dd>
+              </div>
+              <div>
+                <dt>Warranty</dt>
+                <dd>3 years or 100,000&nbsp;km</dd>
+              </div>
+              <div>
+                <dt>Hybrid battery</dt>
+                <dd>5 years</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+
+        <section id="choose">
+          <div class="panel">
+            <h2>What ₱380,000 more buys in the HEV</h2>
+            <ul class="plus" id="plus"></ul>
+            <p>
+              Take the Sport if you drive mostly outside coding hours: it is 0.2 seconds quicker to 100 km/h, lighter,
+              and the cabin is nearly the same. The HEV makes sense if the coding exemption, 360° cameras and extra
+              traffic assistance matter every day.
+            </p>
+            <p class="small">
+              The Department of Energy lists both HEV bodies as hybrids, which brings the number-coding exemption for
+              hybrids. That exemption is reported to run until 15 April 2030.
+            </p>
+          </div>
+        </section>
+
+        <section id="workshop">
+          <div class="panel wide">
+            <h2>Workshop</h2>
+            <p>Tap any part on the car, or start from what you see, hear or scan.</p>
+            <div class="tabs scroll" role="tablist" aria-label="Workshop tools" id="tabs"></div>
+            <div id="shop"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer id="sources">
+      <div>
+        <h2>Sources and limits</h2>
+        <p>
+          This page is unofficial and not connected with Mazda or its Philippine distributor. The car was modelled by
+          hand from published dimensions, drawings and factory location diagrams. It is not Mazda CAD, so treat
+          positions as accurate to a few centimetres and small parts as simplified.
+        </p>
+        <p>
+          Prices and equipment are as published in December 2026. Service data comes from Mazda’s owner’s manual for
+          general markets. Items marked “US manual” come from the North American workshop manual for the same generation
+          and may differ on Philippine cars. For airbags, seat belts, high-pressure fuel and the 24-volt system, use a
+          Mazda technician.
+        </p>
+        <ul id="srcList"></ul>
+      </div>
+    </footer>
+
+    <noscript><p style="padding: 20px">The 3D car and the workshop finder need JavaScript.</p></noscript>
+    <script type="module" src="js/show.js" id="app"></script>
+    <script>
+      document.getElementById('app').addEventListener('error', () => {
+        document.getElementById('loadText').textContent =
+          'The 3D library could not load. Check your connection, then reload the page.';
+        document.getElementById('loadBar').parentNode.remove();
+      });
+    </script>
+    <!-- for the claude.ai copy only: keeps what a visitor typed or picked when a new version loads -->
+    <script type="module">
+      const h = self.claude?.hot,
+        $ = (i) => document.getElementById(i),
+        v = (e) => (/checkbox|radio/.test(e.type) ? e.checked : e.value),
+        was = {},
+        t = {},
+        L = new Promise((r) => addEventListener('DOMContentLoaded', r)).then(() =>
+          document.querySelectorAll('input,textarea,select').forEach((e) => {
+            if (
+              /^[cr]|-o/.test(e.type) ||
+              !/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(
+                ['', e.type, e.id, e.name, e.autocomplete, e.ariaLabel, e.placeholder, e.labels?.[0]?.textContent, '']
+                  .join()
+                  .replace(/[A-Z]+/g, (c) => ' ' + c),
+              )
+            )
+              was[e.id] = v(e);
+          }),
+        );
+      let n = 0;
+      for (const x of ['keydown', 'pointerdown']) addEventListener(x, (e) => e.isTrusted && (n = 0), true);
+      addEventListener(
+        'input',
+        (e) => {
+          t[e.target.id] = 1;
+          h?.snapshot(() => ({
+            _: Object.keys(t)
+              .filter((i) => i in was && $(i))
+              .map((i) => [i, was[i], v($(i))]),
+            n: n + 1,
+          }));
+        },
+        true,
+      );
+      h?.ready(async (d) => {
+        await L;
+        if ((n = d.n | 0) < 9)
+          d._?.forEach(([i, a, b]) => {
+            const e = $(i),
+              c = e && v(e);
+            if (e && was[i] === a && c !== b)
+              if (b === !!b) e.click();
+              else if (((e.value = b), e.value !== b)) e.value = c;
+              else for (const x of ['input', 'change']) e.dispatchEvent(new Event(x, { bubbles: true }));
+          });
+      });
+    </script>
+  </body>
+</html>

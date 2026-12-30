@@ -1,0 +1,8 @@
+# Tested with Python 3.13. bpy is Blender itself as a Python module and takes about 900 MB of disk space.
+bpy==5.3.1
+networkx==3.7
+numpy==2.6.0
+pillow==13.0.0
+scipy==1.18.1
+shapely==2.2.0
+trimesh==5.2.6
